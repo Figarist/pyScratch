@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.11.0" />
+  <link rel="stylesheet" href="../style.css?v=1.12.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch를 사용하려면 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 활성화한 후 페이지를 새로고침하세요.</div></noscript>
@@ -196,6 +196,8 @@
     <div class="menu" id="menu-file">
       <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-file-list"><span data-l10n="menu_file">파일</span><span class="caret" aria-hidden="true"></span></button>
       <div class="menu-list" id="menu-file-list" role="menu">
+        <button type="button" role="menuitem" id="btn-new-project-menu" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="빈 프로젝트 만들기 (흰 배경과 중앙 스프라이트)">새 프로젝트</button>
+        <div class="menu-sep" role="separator"></div>
         <button type="button" role="menuitem" id="btn-open" data-i18n="btn_open" data-i18n-title="btn_open_title" title=".sb3 파일을 열거나 화면으로 끌어다 놓으세요">.sb3 열기</button>
         <button type="button" role="menuitem" id="btn-save" data-i18n="btn_save">.sb3 저장</button>
         <div class="menu-sep" role="separator"></div>
@@ -233,6 +235,7 @@
       </div>
 
         <div class="tab-bar-end">
+          <button type="button" id="btn-new-project" class="btn-new-proj" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="빈 프로젝트 만들기 (흰 배경과 중앙 스프라이트)">새 프로젝트</button>
           <div class="menu menu-light" id="menu-templates">
             <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-templates-list"><span data-l10n="menu_templates">예제 템플릿</span><span class="caret" aria-hidden="true"></span></button>
             <div class="menu-list" id="menu-templates-list" role="menu">
@@ -656,6 +659,7 @@
       <h2 id="roadmap">업데이트 기록 및 로드맵</h2>
       <h3>이미 적용된 기능</h3>
       <ul>
+        <li><strong>v1.12.0</strong> — <strong>새 프로젝트</strong> 버튼(파일 메뉴 및 탭 바), Scratch 3.0과 1:1 동일한 <strong>정지 / 초록 깃발</strong> 동작, 방향 각도 <code>(-180, 180]</code> 정규화, 무대 썸네일 실시간 동기화, 벡터 마스코트·배경 및 미니 프로젝트 템플릿 리디자인, SVG <code>viewBox</code> 보정 및 팔레트 UI 개선.</li>
         <li><strong>v1.11.0</strong> — Scratch 3.0 1:1 UX/UI 개편: 자동 감지 <strong>+</strong> 확장 기능 라이브러리, 스프라이트 패널 및 무대 버튼 개선, <strong>모양·소리</strong> 시각 뷰어(썸네일, 체크무늬, 중심 십자선, Canvas 파형), C-블록과 입력 알약이 적용된 <strong>Scratch 3.0 블록</strong> 뷰.</li>
         <li><strong>v1.10.0</strong> — <strong>에셋 관리자</strong>(모양·배경·소리 삭제, 오디오 미리듣기, 순서 변경 및 공유 에셋 안전 정리)와 오프라인 <strong>코드 자동 완성 / IntelliSense</strong>(명령어, <code>@when_*</code> 데코레이터, 5개 언어 설명, 변수·리스트·사용자 <code>def</code> 블록) 지원.</li>
         <li><strong>v1.9.0</strong> — Scratch 3.0 공식 하드웨어 확장 5종(53개 블록) 완전 지원: <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong>, <strong>Go Direct Force &amp; Acceleration</strong>(4계층 패리티, 지연 Web Bluetooth 브리지, 오프라인 기본값).</li>
@@ -698,18 +702,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ko.js?v=1.11.0"></script>
+  <script defer src="../js/default-lang-ko.js?v=1.12.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.11.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.11.0"></script>
-  <script defer src="../js/compiler.js?v=1.11.0"></script>
-  <script defer src="../js/decompiler.js?v=1.11.0"></script>
-  <script defer src="../js/preview.js?v=1.11.0"></script>
-  <script defer src="../js/i18n.js?v=1.11.0"></script>
-  <script defer src="../js/inspector.js?v=1.11.0"></script>
-  <script defer src="../js/layout.js?v=1.11.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.11.0"></script>
-  <script defer src="../js/app.js?v=1.11.0"></script>
+  <script defer src="../js/messages.js?v=1.12.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.12.0"></script>
+  <script defer src="../js/compiler.js?v=1.12.0"></script>
+  <script defer src="../js/decompiler.js?v=1.12.0"></script>
+  <script defer src="../js/preview.js?v=1.12.0"></script>
+  <script defer src="../js/i18n.js?v=1.12.0"></script>
+  <script defer src="../js/inspector.js?v=1.12.0"></script>
+  <script defer src="../js/layout.js?v=1.12.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.12.0"></script>
+  <script defer src="../js/app.js?v=1.12.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

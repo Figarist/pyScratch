@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.11.0" />
+  <link rel="stylesheet" href="../style.css?v=1.12.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">Для работы pyScratch нужен включённый JavaScript. Включите его в настройках браузера и обновите страницу.</div></noscript>
@@ -196,6 +196,8 @@
     <div class="menu" id="menu-file">
       <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-file-list"><span data-l10n="menu_file">Файл</span><span class="caret" aria-hidden="true"></span></button>
       <div class="menu-list" id="menu-file-list" role="menu">
+        <button type="button" role="menuitem" id="btn-new-project-menu" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="Создать чистый проект (белая сцена и спрайт в центре)">Новый проект</button>
+        <div class="menu-sep" role="separator"></div>
         <button type="button" role="menuitem" id="btn-open" data-i18n="btn_open" data-i18n-title="btn_open_title" title="Открыть файл .sb3 или перетащите .sb3 в окно">Открыть .sb3</button>
         <button type="button" role="menuitem" id="btn-save" data-i18n="btn_save">Сохранить .sb3</button>
         <div class="menu-sep" role="separator"></div>
@@ -233,6 +235,7 @@
       </div>
 
         <div class="tab-bar-end">
+          <button type="button" id="btn-new-project" class="btn-new-proj" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="Создать чистый проект (белая сцена и спрайт в центре)">Новый проект</button>
           <div class="menu menu-light" id="menu-templates">
             <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-templates-list"><span data-l10n="menu_templates">Учебные шаблоны</span><span class="caret" aria-hidden="true"></span></button>
             <div class="menu-list" id="menu-templates-list" role="menu">
@@ -656,6 +659,7 @@
       <h2 id="roadmap">История обновлений и дорожная карта</h2>
       <h3>Что уже добавлено</h3>
       <ul>
+        <li><strong>v1.12.0</strong> — кнопка <strong>«Новый проект»</strong> (в меню Файл и на панели вкладок), точная семантика <strong>Стоп / Зелёный флаг</strong> 1:1 со Scratch 3.0, нормализация направления в <code>(-180, 180]</code>, синхронизация миниатюры Сцены, редизайн векторного маскота, фонов и полноценных мини-проектов шаблонов, фикс SVG <code>viewBox</code> и полировка палитры.</li>
         <li><strong>v1.11.0</strong> — UX/UI редизайн 1:1 под Scratch 3.0: библиотека расширений <strong>«+»</strong> с автоопределением, исправленная панель спрайтов и увеличенные кнопки сцены, визуальный просмотр <strong>Костюмов и Звуков</strong> (миниатюры, шахматка, перекрестие центра, волна Canvas) и аутентичные компактные <strong>Блоки Scratch 3.0</strong> с C-блоками и пилюлями параметров.</li>
         <li><strong>v1.10.0</strong> — полноценный <strong>Менеджер ассетов</strong> (удаление, прослушивание звуков и изменение порядка костюмов, фонов и звуков с безопасной очисткой общих файлов) и офлайн-<strong>Autocomplete / IntelliSense</strong> в редакторе кода (команды, декораторы <code>@when_*</code>, подсказки на 5 языках, переменные, списки и свои <code>def</code>-блоки).</li>
         <li><strong>v1.9.0</strong> — все 5 официальных аппаратных расширений Scratch 3.0 (53 блока): <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> и <strong>Go Direct Force &amp; Acceleration</strong> с 4-слойным паритетом, ленивым Web Bluetooth и офлайн-дефолтами.</li>
@@ -698,18 +702,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ru.js?v=1.11.0"></script>
+  <script defer src="../js/default-lang-ru.js?v=1.12.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.11.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.11.0"></script>
-  <script defer src="../js/compiler.js?v=1.11.0"></script>
-  <script defer src="../js/decompiler.js?v=1.11.0"></script>
-  <script defer src="../js/preview.js?v=1.11.0"></script>
-  <script defer src="../js/i18n.js?v=1.11.0"></script>
-  <script defer src="../js/inspector.js?v=1.11.0"></script>
-  <script defer src="../js/layout.js?v=1.11.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.11.0"></script>
-  <script defer src="../js/app.js?v=1.11.0"></script>
+  <script defer src="../js/messages.js?v=1.12.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.12.0"></script>
+  <script defer src="../js/compiler.js?v=1.12.0"></script>
+  <script defer src="../js/decompiler.js?v=1.12.0"></script>
+  <script defer src="../js/preview.js?v=1.12.0"></script>
+  <script defer src="../js/i18n.js?v=1.12.0"></script>
+  <script defer src="../js/inspector.js?v=1.12.0"></script>
+  <script defer src="../js/layout.js?v=1.12.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.12.0"></script>
+  <script defer src="../js/app.js?v=1.12.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

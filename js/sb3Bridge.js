@@ -167,35 +167,87 @@
     return { bytes: buf, sampleCount: numSamples, rate: sampleRate };
   }
 
+  function normalizeDirection(deg) {
+    const n = Number(deg);
+    if (!Number.isFinite(n)) return 90;
+    let d = ((((n + 180) % 360) + 360) % 360) - 180;
+    if (d === -180) d = 180;
+    const rounded = Math.round(d * 100) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
+  }
+
+  const BLANK_BACKDROP = {
+    name: 'backdrop1',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#ffffff"/></svg>'
+  };
+
   const DEFAULT_BACKDROPS = [
     {
       name: 'space_bg',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#0c1016"/><circle cx="70" cy="60" r="2" fill="#e2e8f0"/><circle cx="190" cy="90" r="1.5" fill="#94a3b8"/><circle cx="340" cy="50" r="2.5" fill="#f8fafc"/><circle cx="420" cy="140" r="2" fill="#38bdf8"/><circle cx="120" cy="240" r="1.8" fill="#f8fafc"/><circle cx="290" cy="280" r="2" fill="#e2e8f0"/><circle cx="410" cy="310" r="1.5" fill="#94a3b8"/><circle cx="240" cy="180" r="110" fill="none" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4"/></svg>'
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><defs><linearGradient id="sp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b1026"/><stop offset="65%" stop-color="#171e42"/><stop offset="100%" stop-color="#231b47"/></linearGradient><radialGradient id="neb" cx="75%" cy="28%" r="42%"><stop offset="0%" stop-color="#7c3aed" stop-opacity="0.35"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient></defs><rect width="480" height="360" fill="url(#sp)"/><rect width="480" height="360" fill="url(#neb)"/><circle cx="378" cy="88" r="34" fill="#f59e0b" opacity="0.9"/><ellipse cx="378" cy="88" rx="58" ry="12" fill="none" stroke="#fde68a" stroke-width="3" opacity="0.75" transform="rotate(-14 378 88)"/><circle cx="86" cy="286" r="56" fill="#1e293b" opacity="0.85"/><circle cx="68" cy="270" r="10" fill="#334155"/><circle cx="106" cy="292" r="7" fill="#334155"/><g fill="#f8fafc"><circle cx="52" cy="46" r="2"/><circle cx="138" cy="68" r="1.6"/><circle cx="215" cy="36" r="2.2"/><circle cx="288" cy="74" r="1.5"/><circle cx="436" cy="44" r="2"/><circle cx="66" cy="154" r="1.8"/><circle cx="182" cy="142" r="1.4"/><circle cx="310" cy="178" r="2"/><circle cx="428" cy="212" r="1.8"/><circle cx="244" cy="256" r="1.5"/><circle cx="362" cy="296" r="2.2"/><circle cx="176" cy="318" r="1.6"/></g></svg>'
     },
     {
       name: 'level_2',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#131b2e"/><rect y="290" width="480" height="70" fill="#1e293b"/><line x1="0" y1="290" x2="480" y2="290" stroke="#38bdf8" stroke-width="2"/><circle cx="400" cy="70" r="28" fill="#eab308" opacity="0.9"/></svg>'
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="65%" stop-color="#bae6fd"/><stop offset="100%" stop-color="#e0f2fe"/></linearGradient></defs><rect width="480" height="360" fill="url(#sky)"/><circle cx="402" cy="66" r="30" fill="#fde047"/><g fill="#ffffff" opacity="0.9"><ellipse cx="104" cy="72" rx="34" ry="14"/><ellipse cx="124" cy="66" rx="22" ry="14"/><ellipse cx="282" cy="94" rx="40" ry="15"/><ellipse cx="304" cy="88" rx="24" ry="13"/></g><path d="M0 268 Q120 218 240 256 T480 242 L480 360 L0 360 Z" fill="#4ade80"/><path d="M0 296 Q160 268 320 298 T480 286 L480 360 L0 360 Z" fill="#22c55e"/><rect y="322" width="480" height="38" fill="#16a34a"/></svg>'
     },
     {
       name: 'grid_bg',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#f8fafc"/><g stroke="#e2e8f0" stroke-width="1"><path d="M60 0V360M120 0V360M180 0V360M300 0V360M360 0V360M420 0V360M0 60H480M0 120H480M0 240H480M0 300H480"/></g><path d="M240 0 V360 M0 180 H480" stroke="#94a3b8" stroke-width="2"/></svg>'
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#f8fafc"/><g stroke="#e2e8f0" stroke-width="1"><path d="M30 0V360M60 0V360M90 0V360M120 0V360M150 0V360M180 0V360M210 0V360M270 0V360M300 0V360M330 0V360M360 0V360M390 0V360M420 0V360M450 0V360M0 30H480M0 60H480M0 90H480M0 120H480M0 150H480M0 210H480M0 240H480M0 270H480M0 300H480M0 330H480"/></g><path d="M240 0V360M0 180H480" stroke="#94a3b8" stroke-width="2"/><circle cx="240" cy="180" r="4" fill="#4c97ff"/></svg>'
     }
   ];
 
+  const TEMPLATE_BACKDROPS = {
+    pong_bg: {
+      name: 'pong_bg',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#0f172a"/><rect x="10" y="10" width="460" height="334" rx="10" fill="none" stroke="#334155" stroke-width="3"/><line x1="14" y1="180" x2="466" y2="180" stroke="#1e293b" stroke-width="2" stroke-dasharray="10 8"/><circle cx="240" cy="180" r="36" fill="none" stroke="#1e293b" stroke-width="2"/><rect x="0" y="344" width="480" height="16" fill="#ef4444"/></svg>'
+    },
+    maze_bg: {
+      name: 'maze_bg',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#f1f5f9"/><rect x="12" y="12" width="456" height="336" rx="12" fill="#ffffff" stroke="#1e293b" stroke-width="12"/><g fill="#1e293b"><rect x="118" y="118" width="18" height="224" rx="6"/><rect x="232" y="18" width="18" height="224" rx="6"/><rect x="346" y="118" width="18" height="224" rx="6"/></g><rect x="388" y="34" width="58" height="58" rx="12" fill="#22c55e" stroke="#15803d" stroke-width="3"/><circle cx="66" cy="302" r="16" fill="#dbeafe" stroke="#3b82f6" stroke-width="2"/></svg>'
+    },
+    clicker_bg: {
+      name: 'clicker_bg',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><defs><radialGradient id="ck" cx="50%" cy="45%" r="65%"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#0f172a"/></radialGradient></defs><rect width="480" height="360" fill="url(#ck)"/><circle cx="240" cy="180" r="130" fill="none" stroke="#4338ca" stroke-width="2" opacity="0.45"/><circle cx="240" cy="180" r="78" fill="none" stroke="#6366f1" stroke-width="2" opacity="0.35"/><g fill="#c7d2fe" opacity="0.6"><circle cx="72" cy="64" r="3"/><circle cx="412" cy="82" r="2.5"/><circle cx="92" cy="298" r="2.5"/><circle cx="396" cy="286" r="3"/></g></svg>'
+    },
+    quiz_bg: {
+      name: 'quiz_bg',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="#fef3c7"/><rect x="34" y="28" width="412" height="216" rx="14" fill="#14532d" stroke="#92400e" stroke-width="10"/><rect x="0" y="278" width="480" height="82" fill="#fde68a"/><line x1="0" y1="278" x2="480" y2="278" stroke="#d97706" stroke-width="3"/><g stroke="#bbf7d0" stroke-width="2" opacity="0.35" fill="none"><path d="M74 86 h86 M74 114 h62 M310 92 l22 22 M332 92 l-22 22"/><circle cx="386" cy="103" r="16"/></g></svg>'
+    }
+  };
+
+  // Friendly original vector mascot (PyBot) with 2 walk/bounce poses, centered at (36, 36)
   const DEFAULT_SPRITE_COSTUMES = [
     {
       name: 'costume1',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><polygon points="54,32 14,12 24,32 14,52" fill="#38bdf8" stroke="#0284c7" stroke-width="3" stroke-linejoin="round"/><circle cx="34" cy="32" r="4" fill="#e0f2fe"/></svg>'
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><line x1="36" y1="6" x2="36" y2="16" stroke="#475569" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="6" r="4" fill="#f59e0b"/><rect x="14" y="15" width="44" height="36" rx="14" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><rect x="21" y="22" width="30" height="18" rx="7" fill="#0f172a"/><circle cx="30" cy="31" r="3.5" fill="#38bdf8"/><circle cx="42" cy="31" r="3.5" fill="#38bdf8"/><circle cx="31.2" cy="29.8" r="1.2" fill="#ffffff"/><circle cx="43.2" cy="29.8" r="1.2" fill="#ffffff"/><path d="M30 44 Q36 48 42 44" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="27" width="6" height="12" rx="3" fill="#0284c7"/><rect x="58" y="27" width="6" height="12" rx="3" fill="#0284c7"/><rect x="22" y="51" width="10" height="12" rx="5" fill="#0284c7"/><rect x="40" y="51" width="10" height="12" rx="5" fill="#0284c7"/></svg>'
     },
     {
       name: 'costume2',
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><polygon points="56,32 12,10 22,32 12,54" fill="#22c55e" stroke="#15803d" stroke-width="3" stroke-linejoin="round"/><circle cx="36" cy="32" r="5" fill="#dcfce7"/></svg>'
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><line x1="36" y1="4" x2="36" y2="14" stroke="#475569" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="4" r="4.5" fill="#22c55e"/><rect x="14" y="13" width="44" height="36" rx="14" fill="#38bdf8" stroke="#0369a1" stroke-width="2.5"/><rect x="21" y="20" width="30" height="18" rx="7" fill="#0f172a"/><path d="M26 29 Q30 25 34 29" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round"/><path d="M38 29 Q42 25 46 29" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round"/><path d="M29 41 Q36 47 43 41" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/><rect x="7" y="22" width="7" height="12" rx="3.5" fill="#0284c7" transform="rotate(-18 10 28)"/><rect x="58" y="22" width="7" height="12" rx="3.5" fill="#0284c7" transform="rotate(18 61 28)"/><rect x="20" y="49" width="10" height="13" rx="5" fill="#0284c7" transform="rotate(12 25 55)"/><rect x="42" y="49" width="10" height="13" rx="5" fill="#0284c7" transform="rotate(-12 47 55)"/></svg>'
     }
   ];
 
   const STAR_SPRITE_COSTUME = {
     name: 'star',
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><polygon points="24,4 30,17 44,18 33,28 36,42 24,34 12,42 15,28 4,18 18,17" fill="#eab308" stroke="#ca8a04" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><polygon points="24,4 30,17 44,18 33,28 36,42 24,34 12,42 15,28 4,18 18,17" fill="#facc15" stroke="#ca8a04" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="22" r="2" fill="#854d0e"/><circle cx="28" cy="22" r="2" fill="#854d0e"/></svg>'
+  };
+
+  const TEMPLATE_SPRITE_COSTUMES = {
+    ball: {
+      name: 'ball',
+      w: 36, h: 36,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/><circle cx="13" cy="12" r="4" fill="#bae6fd" opacity="0.8"/></svg>'
+    },
+    paddle: {
+      name: 'paddle',
+      w: 96, h: 20,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="20" viewBox="0 0 96 20"><rect x="2" y="2" width="92" height="16" rx="8" fill="#22c55e" stroke="#bbf7d0" stroke-width="2"/></svg>'
+    },
+    target_orb: {
+      name: 'target',
+      w: 64, h: 64,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#f59e0b" stroke="#fef3c7" stroke-width="3"/><circle cx="32" cy="32" r="18" fill="#fef3c7"/><circle cx="32" cy="32" r="9" fill="#ef4444"/></svg>'
+    }
   };
 
   function registerSvgAsset(assetsMap, name, svgStr, centerX, centerY) {
@@ -228,72 +280,129 @@
     };
   }
 
-  function createDefaultProject() {
+  function createBaseProject(backdropsList, initialBackdropIdx, spriteDefs) {
     const assetsMap = new Map();
-
-    const backdrops = DEFAULT_BACKDROPS.map((bg) =>
+    const backdrops = backdropsList.map((bg) =>
       registerSvgAsset(assetsMap, bg.name, bg.svg, 240, 180)
     );
-
-    const spriteCostumes = DEFAULT_SPRITE_COSTUMES.map((c) =>
-      registerSvgAsset(assetsMap, c.name, c.svg, 32, 32)
-    );
-
     const popSound = registerSoundAsset(assetsMap, 'pop', createBeepWavBytes(523.25, 0.1));
     const laserSound = registerSoundAsset(assetsMap, 'laser', createBeepWavBytes(783.99, 0.14));
 
-    const projectJson = {
-      targets: [
-        {
-          isStage: true,
-          name: 'Stage',
-          variables: {},
-          lists: {},
-          broadcasts: {},
-          blocks: {},
-          comments: {},
-          currentCostume: 0,
-          costumes: backdrops,
-          sounds: [popSound],
-          volume: 100,
-          layerOrder: 0,
-          tempo: 60,
-          videoTransparency: 50,
-          videoState: 'on',
-          textToSpeechLanguage: null
-        },
-        {
-          isStage: false,
-          name: 'Sprite1',
-          variables: {},
-          lists: {},
-          broadcasts: {},
-          blocks: {},
-          comments: {},
-          currentCostume: 0,
-          costumes: spriteCostumes,
-          sounds: [popSound, laserSound],
-          volume: 100,
-          layerOrder: 1,
-          visible: true,
-          x: 0,
-          y: 0,
-          size: 100,
-          direction: 90,
-          draggable: false,
-          rotationStyle: 'all around'
-        }
-      ],
-      monitors: [],
-      extensions: [],
-      meta: {
-        semver: '3.0.0',
-        vm: '2.3.0',
-        agent: 'pyScratch-1.11.0'
-      }
+    const stage = {
+      isStage: true,
+      name: 'Stage',
+      variables: {},
+      lists: {},
+      broadcasts: {},
+      blocks: {},
+      comments: {},
+      currentCostume: Math.max(0, Math.min(backdrops.length - 1, initialBackdropIdx || 0)),
+      costumes: backdrops,
+      sounds: [popSound],
+      volume: 100,
+      layerOrder: 0,
+      tempo: 60,
+      videoTransparency: 50,
+      videoState: 'on',
+      textToSpeechLanguage: null
     };
 
-    return { projectJson, assetsMap };
+    const sprites = spriteDefs.map((def, i) => {
+      const costumes = def.costumes.map((c) =>
+        registerSvgAsset(assetsMap, c.name, c.svg, c.cx !== undefined ? c.cx : (c.w ? c.w / 2 : 36), c.cy !== undefined ? c.cy : (c.h ? c.h / 2 : 36))
+      );
+      return {
+        isStage: false,
+        name: def.name || `Sprite${i + 1}`,
+        variables: {},
+        lists: {},
+        broadcasts: {},
+        blocks: {},
+        comments: {},
+        currentCostume: 0,
+        costumes,
+        sounds: def.sounds === 'pop_only' ? [popSound] : [popSound, laserSound],
+        volume: 100,
+        layerOrder: i + 1,
+        visible: def.visible !== undefined ? !!def.visible : true,
+        x: def.x || 0,
+        y: def.y || 0,
+        size: def.size !== undefined ? def.size : 100,
+        direction: def.direction !== undefined ? normalizeDirection(def.direction) : 90,
+        draggable: false,
+        rotationStyle: def.rotationStyle || 'all around'
+      };
+    });
+
+    return {
+      projectJson: {
+        targets: [stage, ...sprites],
+        monitors: [],
+        extensions: [],
+        meta: {
+          semver: '3.0.0',
+          vm: '2.3.0',
+          agent: 'pyScratch-1.12.0'
+        }
+      },
+      assetsMap
+    };
+  }
+
+  function createDefaultProject() {
+    return createBaseProject(DEFAULT_BACKDROPS, 0, [
+      { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: 0, y: 0, size: 100, direction: 90 }
+    ]);
+  }
+
+  function createBlankProject() {
+    return createBaseProject([BLANK_BACKDROP], 0, [
+      { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: 0, y: 0, size: 100, direction: 90, sounds: 'pop_only' }
+    ]);
+  }
+
+  function createTemplateProject(key) {
+    switch (key) {
+      case 'hexagon':
+        return createBaseProject(DEFAULT_BACKDROPS, 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: 0, y: 0, size: 85, direction: 90 }
+        ]);
+      case 'functions':
+        return createBaseProject([DEFAULT_BACKDROPS[0], DEFAULT_BACKDROPS[2]], 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: 0, y: 0, size: 80, direction: 90 }
+        ]);
+      case 'arrows':
+        return createBaseProject([DEFAULT_BACKDROPS[2], DEFAULT_BACKDROPS[1]], 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: 0, y: 0, size: 85, direction: 90 }
+        ]);
+      case 'clones':
+        return createBaseProject([DEFAULT_BACKDROPS[0], TEMPLATE_BACKDROPS.clicker_bg], 0, [
+          { name: 'Sprite1', costumes: [{ ...STAR_SPRITE_COSTUME, w: 48, h: 48 }, ...DEFAULT_SPRITE_COSTUMES], x: 0, y: 0, size: 85, direction: 90 }
+        ]);
+      case 'quiz':
+        return createBaseProject([TEMPLATE_BACKDROPS.quiz_bg, BLANK_BACKDROP], 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: -80, y: -60, size: 105, direction: 90, rotationStyle: 'left-right' }
+        ]);
+      case 'levels':
+        return createBaseProject(DEFAULT_BACKDROPS, 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: -130, y: -45, size: 95, direction: 90, rotationStyle: 'left-right' }
+        ]);
+      case 'pong':
+        return createBaseProject([TEMPLATE_BACKDROPS.pong_bg, DEFAULT_BACKDROPS[0]], 0, [
+          { name: 'Sprite1', costumes: [TEMPLATE_SPRITE_COSTUMES.ball], x: 0, y: 80, size: 100, direction: 45 },
+          { name: 'Paddle', costumes: [TEMPLATE_SPRITE_COSTUMES.paddle], x: 0, y: -135, size: 100, direction: 90, rotationStyle: "don't rotate", sounds: 'pop_only' }
+        ]);
+      case 'maze':
+        return createBaseProject([TEMPLATE_BACKDROPS.maze_bg, DEFAULT_BACKDROPS[2]], 0, [
+          { name: 'Sprite1', costumes: DEFAULT_SPRITE_COSTUMES, x: -174, y: -122, size: 55, direction: 90, rotationStyle: 'left-right' }
+        ]);
+      case 'clicker':
+        return createBaseProject([TEMPLATE_BACKDROPS.clicker_bg, DEFAULT_BACKDROPS[0]], 0, [
+          { name: 'Sprite1', costumes: [TEMPLATE_SPRITE_COSTUMES.target_orb, { ...STAR_SPRITE_COSTUME, w: 48, h: 48 }], x: 0, y: 0, size: 100, direction: 90 }
+        ]);
+      default:
+        return createDefaultProject();
+    }
   }
 
   function addSpriteToProject(projectJson, assetsMap, customName) {
@@ -579,7 +688,7 @@
     }
     if (props.direction !== undefined) {
       const direction = Number(props.direction);
-      if (Number.isFinite(direction)) target.direction = Math.round(direction * 100) / 100;
+      if (Number.isFinite(direction)) target.direction = normalizeDirection(direction);
     }
     if (props.visible !== undefined) {
       target.visible = Boolean(props.visible);
@@ -950,7 +1059,10 @@
   const api = {
     md5,
     utf8BytesToString,
+    normalizeDirection,
     createDefaultProject,
+    createBlankProject,
+    createTemplateProject,
     addSpriteToProject,
     renameSprite,
     deleteSprite,

@@ -232,10 +232,50 @@
     return st;
   }
 
+  function normalizeDirection(deg) {
+    const n = toScratchNumber(deg);
+    if (!Number.isFinite(n)) return 90;
+    let d = ((((n + 180) % 360) + 360) % 360) - 180;
+    if (d === -180) d = 180;
+    const rounded = Math.round(d * 100) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
+  }
+
+  function parseSvgViewBoxDims(svgText) {
+    if (typeof svgText !== 'string' || !svgText) return null;
+    const tagMatch = svgText.match(/<svg\b[^>]*>/i);
+    if (!tagMatch) return null;
+    const tag = tagMatch[0];
+    const vbMatch = tag.match(/\bviewBox\s*=\s*["']\s*([-+\d.eE]+)[\s,]+([-+\d.eE]+)[\s,]+([\d.eE]+)[\s,]+([\d.eE]+)\s*["']/i);
+    const wMatch = tag.match(/\bwidth\s*=\s*["']\s*([\d.]+)(?:px)?\s*["']/i);
+    const hMatch = tag.match(/\bheight\s*=\s*["']\s*([\d.]+)(?:px)?\s*["']/i);
+    const hasExplicitWH = Boolean(wMatch && hMatch);
+    if (wMatch && hMatch) {
+      const w = parseFloat(wMatch[1]);
+      const h = parseFloat(hMatch[1]);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        return { w, h, hasExplicitWH: true };
+      }
+    }
+    if (vbMatch) {
+      const w = parseFloat(vbMatch[3]);
+      const h = parseFloat(vbMatch[4]);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        return { w, h, hasExplicitWH };
+      }
+    }
+    return null;
+  }
+
   function getCostumeMetrics(costumeObj, img) {
-    const rawW = (img && (img.naturalWidth || img.width)) || 48;
-    const rawH = (img && (img.naturalHeight || img.height)) || 48;
     const isSvg = costumeObj && String(costumeObj.dataFormat || '').toLowerCase() === 'svg';
+    const svgDims = isSvg && img && img._svgDims ? img._svgDims : null;
+    let rawW = (img && (img.naturalWidth || img.width)) || 48;
+    let rawH = (img && (img.naturalHeight || img.height)) || 48;
+    if (svgDims && (!svgDims.hasExplicitWH || rawW <= 0 || rawH <= 0 || (rawW === 300 && rawH === 150 && (svgDims.w !== 300 || svgDims.h !== 150)))) {
+      rawW = svgDims.w;
+      rawH = svgDims.h;
+    }
     const rawRes = costumeObj ? Number(costumeObj.bitmapResolution) : 1;
     const res = !isSvg && Number.isFinite(rawRes) && rawRes > 0 ? rawRes : 1;
     const rcx = costumeObj && Number.isFinite(Number(costumeObj.rotationCenterX)) ? Number(costumeObj.rotationCenterX) : rawW / 2;
@@ -1562,6 +1602,8 @@
                 ? Sb3Bridge.utf8BytesToString(content)
                 : new TextDecoder('utf-8').decode(content));
             const img = new Image();
+            const svgDims = parseSvgViewBoxDims(svgText);
+            if (svgDims) img._svgDims = svgDims;
             img.onload = () => this.render();
             img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgText);
             this.imageCache.set(md5ext, img);
@@ -1624,7 +1666,17 @@
       this.vars = Object.create(null);
       this.lists = Object.create(null);
       this._sanitizedGlobalVars = new Map();
-      this.currentBackdrop = this.backdrops[0] || 'space_bg';
+      const stageTarget = this.projectJson && Array.isArray(this.projectJson.targets)
+        ? this.projectJson.targets.find((t) => t.isStage)
+        : null;
+      if (stageTarget && Array.isArray(stageTarget.costumes) && stageTarget.costumes.length > 0) {
+        const cIdx = Number.isInteger(stageTarget.currentCostume)
+          ? Math.max(0, Math.min(stageTarget.costumes.length - 1, stageTarget.currentCostume))
+          : 0;
+        this.currentBackdrop = stageTarget.costumes[cIdx].name;
+      } else {
+        this.currentBackdrop = this.backdrops[0] || 'space_bg';
+      }
       this.actors = [];
 
       if (this.projectJson && Array.isArray(this.projectJson.targets)) {
@@ -1658,6 +1710,45 @@
 
       this.penCtx.clearRect(0, 0, 480, 360);
       if (this.onBackdropChange) this.onBackdropChange(this.currentBackdrop);
+      this.render();
+      this._emitTelemetry();
+    }
+
+    stop() {
+      this.runId++;
+      this.isRunning = false;
+      this._clearGreaterThanWatcher();
+      this._stopAllSounds();
+      this._stopMic();
+      this._stopVideo();
+      this._videoState = 'off';
+      this._videoExplicitlyOff = false;
+      this._disconnectAllHardware();
+      this._cancelSpeech();
+      this._draggingActor = null;
+      this._activeBroadcasts = new WeakMap();
+      this._activeKeyHandlers = new WeakMap();
+      this._activeClickHandlers = new WeakMap();
+      this._activeMakeyHandlers = new WeakMap();
+
+      if (this.pendingAskResolver) {
+        this.pendingAskResolver('');
+        this.pendingAskResolver = null;
+      }
+      this._pendingAskScriptCtx = null;
+      if (this.onAsk) this.onAsk(null);
+
+      // Scratch 3.0 Stop semantics: delete clones, reset graphic effects & speech bubbles,
+      // but preserve currentBackdrop, sprite positions/directions/costumes, and pen drawings.
+      if (Array.isArray(this.actors)) {
+        this.actors = this.actors.filter((a) => !a.isClone);
+        for (const a of this.actors) {
+          a.effects = { color: 0, ghost: 0, brightness: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0 };
+          a.colorEffect = 0;
+          a.sayText = '';
+          a.sayUntil = 0;
+        }
+      }
       this.render();
       this._emitTelemetry();
     }
@@ -1718,7 +1809,7 @@
         isClone: false,
         x: Number(t.x) || 0,
         y: Number(t.y) || 0,
-        direction: t.direction !== undefined ? Number(t.direction) : 90,
+        direction: t.direction !== undefined ? normalizeDirection(t.direction) : 90,
         size: t.size !== undefined ? Number(t.size) : 100,
         visible: t.visible !== undefined ? !!t.visible : true,
         rotationStyle: t.rotationStyle || 'all around',
@@ -3570,13 +3661,13 @@
           return undefined;
         }
         case 'turn_right':
-          actor.direction += toScratchNumber(arg(0));
+          actor.direction = normalizeDirection(actor.direction + toScratchNumber(arg(0)));
           return undefined;
         case 'turn_left':
-          actor.direction -= toScratchNumber(arg(0));
+          actor.direction = normalizeDirection(actor.direction - toScratchNumber(arg(0)));
           return undefined;
         case 'point_in_direction':
-          actor.direction = toScratchNumber(arg(0));
+          actor.direction = normalizeDirection(arg(0));
           return undefined;
         case 'point_towards': {
           const dest = String(arg(0));
@@ -3591,7 +3682,7 @@
           }
           const dx = tx - actor.x;
           const dy = ty - actor.y;
-          actor.direction = (Math.atan2(dx, dy) * 180) / Math.PI;
+          actor.direction = normalizeDirection((Math.atan2(dx, dy) * 180) / Math.PI);
           return undefined;
         }
         case 'goto':
@@ -3641,7 +3732,7 @@
             if (dy > 1e-9) { dy = -dy; bounced = true; }
           }
           if (bounced) {
-            actor.direction = (Math.atan2(dx, dy) * 180) / Math.PI;
+            actor.direction = normalizeDirection((Math.atan2(dx, dy) * 180) / Math.PI);
           }
           const b2 = this._getActorWorldBounds(actor);
           if (b2.width <= 480) {
@@ -4341,6 +4432,8 @@
   StagePreview.scratchTrig = scratchTrig;
   StagePreview.hsbToCssRgba = hsbToCssRgba;
   StagePreview.rgbToHsb = rgbToHsb;
+  StagePreview.normalizeDirection = normalizeDirection;
+  StagePreview.parseSvgViewBoxDims = parseSvgViewBoxDims;
   StagePreview.getCostumeMetrics = getCostumeMetrics;
   StagePreview.computeFencedPos = computeFencedPos;
   StagePreview.computeActorBounds = computeActorBounds;
@@ -4363,6 +4456,8 @@
       scratchTrig,
       hsbToCssRgba,
       rgbToHsb,
+      normalizeDirection,
+      parseSvgViewBoxDims,
       getCostumeMetrics,
       computeFencedPos,
       computeActorBounds,

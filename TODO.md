@@ -245,6 +245,10 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
   - [x] Fixed Sprite Pane / Stage Selector layout & enlarged Stage size/fullscreen buttons.
   - [x] 2-column 1:1 Costumes & Sounds visual viewer (thumbnails, checkerboard, zoom, rotation crosshair, inline rename, Canvas 2D waveform).
   - [x] 1:1 Scratch 3.0 Blocks Inspector (compact `fit-content` stacks, true C-blocks, inline value pills, `#toggle-block-meta`).
+- [x] **New Project, 1:1 Stop/Play & Visual Polish (`v1.12.0`)**:
+  - [x] «New Project» button (File menu & tab bar) + `createBlankProject()`.
+  - [x] 1:1 Scratch 3.0 `stop()` semantics, `(-180, 180]` direction normalization, live `.stage-selector` sync, and SVG `viewBox` metrics hardening.
+  - [x] Redesigned vector mascot/backdrops, 9 full mini-project templates, and palette/category CSS polish.
 - [ ] **Built-in Vector/Raster Paint Editor** (separate milestone — Costumes tab currently provides visual inspection, zoom, crosshair, rename, reorder, upload, and delete).
 
 ---

@@ -5,6 +5,31 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.12.0] - 2026-11-29
+
+### Added
+- **«New Project» Button & Blank Starter (`js/sb3Bridge.js`, `js/app.js`, `js/i18n.js`, `style.css`, 5 HTML files)**:
+  - Added `Sb3Bridge.createBlankProject()` creating a clean white `backdrop1` stage with the centered vector mascot (`Sprite1`, 2 costumes) and `pop` sound.
+  - Added **File → New project** (`#btn-new-project-menu`) and a quick `#btn-new-project` button in `.tab-bar-end` across all 5 locales with localized unsaved-changes confirmation and `blank_starter_code`.
+- **Redesigned Vector Graphics & Full Mini-Project Templates (`js/sb3Bridge.js`, `js/app.js`)**:
+  - Replaced the legacy blue triangle and sparse backdrops with an original 2-pose vector mascot (`PyBot`) and rich vector backdrops (`space_bg`, `level_2`, `grid_bg`, `pong_bg`, `maze_bg`, `clicker_bg`, `quiz_bg`).
+  - Added `Sb3Bridge.createTemplateProject(key)` and `applyTemplate(key)` so all 9 lesson templates load full coherent mini-projects (including a mouse-tracking `Paddle` sprite for `pong` and a crisp vector `maze_bg` replacing pen-drawn sticks in `maze`).
+- **Tests & 4-Way Version Sync (`test/test_roundtrip.js`, `package.json`, `js/sb3Bridge.js`, `js/app.js`, 5 HTML files)**:
+  - Added **Suite 24** covering direction normalization, `preview.stop()` vs `reset()`, `stage.currentCostume`, Scratch 3.0 Cat SVG `viewBox` & 0px idle/Play/Stop shift regression, `createBlankProject()`, all 9 templates, and 5-locale HTML/CSS contracts; synced all 4 version points + `?v=1.12.0` and `#roadmap`.
+
+### Fixed
+- **1:1 Scratch 3.0 Stop vs. Green Flag Semantics (`js/preview.js`, `js/app.js`)**:
+  - Added `StagePreview.prototype.stop()` and wired `#btn-stop` to it: halts scripts, sounds, TTS, mic, video, BLE, and `ask` prompts, deletes clones, and clears graphic effects & speech bubbles while preserving the active backdrop, sprite positions/directions/costumes, and pen drawings.
+  - Fixed `StagePreview.prototype.reset()` to initialize `currentBackdrop` from `stage.costumes[stage.currentCostume]` instead of always forcing `backdrops[0]`.
+- **Direction Normalization to `(-180, 180]` (`js/preview.js`, `js/sb3Bridge.js`, `js/app.js`)**:
+  - Added `normalizeDirection()` across `turn_right`, `turn_left`, `point_in_direction`, `point_towards`, `if_on_edge_bounce`, `_createActorFromTarget`, `updateSpriteProps`, and `normalizeTeleProp`, eliminating overflow values such as `1170`.
+- **Live Stage Selector Thumbnail Sync (`js/layout.js`, `js/app.js`)**:
+  - Added `PyScratchLayout.updateStageCard()` and wired `onBackdropChange` to update `stage.currentCostume` and refresh `.stage-selector` immediately whenever the backdrop changes.
+- **SVG `viewBox` Costume Metrics Hardening (`js/preview.js`)**:
+  - Added `parseSvgViewBoxDims()` in `syncProjectAssets()` and `getCostumeMetrics()` fallback so imported `.sb3` SVG costumes without explicit `width`/`height` attributes (or with fractional `viewBox` dimensions) use their true `viewBox` size instead of Chrome's `300×150` fallback.
+- **Palette & Category Rail UI Polish (`style.css`)**:
+  - Prevented mid-token line breaks in `.palette-chip` (`white-space: nowrap; text-overflow: ellipsis;` with `218px` `.flyout`) and compacted `.category-item` (`min-height: 44px`, `20px` bubbles, `40px` `+` button) so all 9 core categories + active extensions fit cleanly on `1440×900`.
+
 ## [1.11.0] - 2026-11-29
 
 ### Added

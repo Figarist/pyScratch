@@ -974,6 +974,14 @@
     }
   }
 
+  function updateStageCard(stageTarget, assetsMap, isActive, onSelect, stageIdx) {
+    const stageHost = $('stage-selector');
+    if (!stageHost || !stageTarget) return;
+    stageHost.textContent = '';
+    const card = buildCard(stageTarget, stageIdx != null ? stageIdx : 0, !!isActive, assetsMap, onSelect || (() => {}));
+    stageHost.appendChild(card);
+  }
+
   const infoName = $('sprite-info-name');
   if (infoName) {
     const commit = () => {
@@ -1022,6 +1030,7 @@
   global.PyScratchLayout = {
     t,
     renderTargets,
+    updateStageCard,
     showTab,
     showCategory,
     setStageSize,

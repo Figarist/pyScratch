@@ -3479,7 +3479,128 @@ def h_gdx():
     assert(cssSrc.includes('.ext-modal-grid') && cssSrc.includes('.assets-workspace') && cssSrc.includes('.scratch-cblock'), 'style.css must style v1.11.0 components');
   }
 
-  console.log('ALL 23 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 24. Testing v1.12.0 New Project, 1:1 Stop/Play, Direction Normalization, SVG ViewBox & Templates ---');
+  {
+    const Sb3Bridge = require('../js/sb3Bridge.js');
+    // 24.1 Direction normalization (-180, 180]
+    assert.strictEqual(StagePreview.normalizeDirection(90), 90);
+    assert.strictEqual(StagePreview.normalizeDirection(1170), 90, '1170 deg must normalize to 90');
+    assert.strictEqual(StagePreview.normalizeDirection(360), 0, '360 deg must normalize to 0');
+    assert.strictEqual(StagePreview.normalizeDirection(-180), 180, '-180 deg must normalize to 180');
+    assert.strictEqual(StagePreview.normalizeDirection(180), 180);
+    assert.strictEqual(StagePreview.normalizeDirection(-270), 90);
+    assert.strictEqual(StagePreview.normalizeDirection(540), 180);
+
+    const pNorm = createDefaultProject();
+    Sb3Bridge.updateSpriteProps(pNorm.projectJson, 1, { direction: 1170 });
+    assert.strictEqual(pNorm.projectJson.targets[1].direction, 90, 'updateSpriteProps must normalize direction');
+
+    const prevDir = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    prevDir.syncProjectAssets(pNorm.projectJson, pNorm.assetsMap);
+    const dirAst = parse(tokenize(`@when_flag_clicked\ndef main():\n    turn_right(1080)\n`));
+    await prevDir.runAst(dirAst);
+    assert.strictEqual(prevDir.sprite.direction, 90, 'Runtime turn_right(1080) from 90 must stay 90, not 1170');
+
+    // 24.2 Scratch 3.0 Stop vs Reset semantics + stage.currentCostume
+    const pStop = createDefaultProject();
+    const prevStop = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    prevStop.syncProjectAssets(pStop.projectJson, pStop.assetsMap);
+    prevStop.reset();
+    const stopAst = parse(tokenize(`@when_flag_clicked\ndef main():\n    switch_backdrop("level_2")\n    goto(85, -40)\n    set_effect("color", 50)\n    say("Hi")\n    create_clone("myself")\n`));
+    await prevStop.runAst(stopAst);
+    assert.strictEqual(prevStop.currentBackdrop, 'level_2');
+    assert.strictEqual(prevStop.sprite.x, 85);
+    assert.strictEqual(prevStop.sprite.y, -40);
+    assert(prevStop.actors.some((a) => a.isClone), 'Clone should exist before stop()');
+
+    prevStop.stop();
+    assert.strictEqual(prevStop.isRunning, false, 'stop() must set isRunning = false');
+    assert.strictEqual(prevStop.actors.some((a) => a.isClone), false, 'stop() must delete all clones');
+    assert.strictEqual(prevStop.sprite.effects.color, 0, 'stop() must reset graphic effects');
+    assert.strictEqual(prevStop.sprite.sayText, '', 'stop() must clear speech bubbles');
+    assert.strictEqual(prevStop.currentBackdrop, 'level_2', 'stop() must preserve currentBackdrop');
+    assert.strictEqual(prevStop.sprite.x, 85, 'stop() must preserve sprite x');
+    assert.strictEqual(prevStop.sprite.y, -40, 'stop() must preserve sprite y');
+
+    // reset() must honor stage.currentCostume rather than forcing backdrops[0]
+    pStop.projectJson.targets[0].currentCostume = 1;
+    prevStop.syncProjectAssets(pStop.projectJson, pStop.assetsMap);
+    prevStop.reset();
+    assert.strictEqual(prevStop.currentBackdrop, 'level_2', 'reset() must respect stage.currentCostume');
+
+    // 24.3 Scratch 3.0 Cat .sb3 SVG viewBox metrics & 0px idle-vs-Play shift
+    const catSvgNoWH = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 95.18 100.04"><path d="M0 0h95v100H0z"/></svg>';
+    const parsedDims = StagePreview.parseSvgViewBoxDims(catSvgNoWH);
+    assert(parsedDims && Math.abs(parsedDims.w - 95.18) < 0.01 && Math.abs(parsedDims.h - 100.04) < 0.01 && !parsedDims.hasExplicitWH);
+    const catCostume = { name: 'costume1', dataFormat: 'svg', bitmapResolution: 1, rotationCenterX: 48, rotationCenterY: 50, md5ext: 'cat.svg' };
+    const fakeChromeImg = { complete: true, naturalWidth: 300, naturalHeight: 150, _svgDims: parsedDims };
+    const catMetrics = StagePreview.getCostumeMetrics(catCostume, fakeChromeImg);
+    assert(Math.abs(catMetrics.drawW - 95.18) < 0.01, 'SVG without width/height must use viewBox width instead of Chrome 300px fallback');
+    assert(Math.abs(catMetrics.drawH - 100.04) < 0.01, 'SVG without width/height must use viewBox height instead of Chrome 150px fallback');
+    assert.strictEqual(catMetrics.drawRx, 48);
+    assert.strictEqual(catMetrics.drawRy, 50);
+
+    const catProj = Sb3Bridge.createBlankProject();
+    catProj.projectJson.targets[1].costumes[0] = { ...catCostume };
+    catProj.assetsMap.set('cat.svg', catSvgNoWH);
+    const prevCat = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    prevCat.syncProjectAssets(catProj.projectJson, catProj.assetsMap);
+    prevCat.reset();
+    const idleX = prevCat.sprite.x;
+    const idleY = prevCat.sprite.y;
+    await prevCat.runProject(new Map([[0, []], [1, []]]), catProj.projectJson, catProj.assetsMap);
+    assert.strictEqual(prevCat.sprite.x, idleX, 'Scratch 3.0 Cat X must not shift on Play');
+    assert.strictEqual(prevCat.sprite.y, idleY, 'Scratch 3.0 Cat Y must not shift on Play');
+    prevCat.stop();
+    assert.strictEqual(prevCat.sprite.x, idleX, 'Scratch 3.0 Cat X must not shift on Stop');
+    assert.strictEqual(prevCat.sprite.y, idleY, 'Scratch 3.0 Cat Y must not shift on Stop');
+
+    // 24.4 createBlankProject() & 5-HTML #btn-new-project* contract
+    const blank = Sb3Bridge.createBlankProject();
+    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.12.0');
+    assert.strictEqual(blank.projectJson.targets[0].costumes[0].name, 'backdrop1');
+    assert.strictEqual(blank.projectJson.targets[1].name, 'Sprite1');
+    assert.strictEqual(blank.projectJson.targets[1].costumes.length, 2);
+    assert.strictEqual(blank.projectJson.targets[1].x, 0);
+    assert.strictEqual(blank.projectJson.targets[1].y, 0);
+    const blankZip = await saveSb3(blank.projectJson, blank.assetsMap, 'uint8array');
+    const blankReloaded = await loadSb3(blankZip);
+    assert.strictEqual(blankReloaded.projectJson.targets[0].costumes[0].name, 'backdrop1');
+
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      assert(html.includes('id="btn-new-project-menu"'), `${rel} must contain #btn-new-project-menu`);
+      assert(html.includes('id="btn-new-project"'), `${rel} must contain #btn-new-project`);
+      assert(html.includes('<strong>v1.12.0</strong>'), `${rel} must document v1.12.0 in #roadmap`);
+    }
+
+    // 24.5 All 9 templates via createTemplateProject()
+    const tplKeys = ['hexagon', 'functions', 'arrows', 'clones', 'quiz', 'levels', 'pong', 'maze', 'clicker'];
+    for (const key of tplKeys) {
+      const tpl = Sb3Bridge.createTemplateProject(key);
+      assert(tpl && tpl.projectJson && tpl.assetsMap.size > 0, `Template ${key} must produce valid project & assets`);
+      assert.strictEqual(tpl.projectJson.targets[1].name, 'Sprite1', `Template ${key} target[1] must be Sprite1`);
+      const z = await saveSb3(tpl.projectJson, tpl.assetsMap, 'uint8array');
+      const r = await loadSb3(z);
+      assert(r.projectJson.targets.length >= 2, `Template ${key} must survive .sb3 round-trip`);
+    }
+    const pongTpl = Sb3Bridge.createTemplateProject('pong');
+    assert(pongTpl.projectJson.targets.some((t) => t.name === 'Paddle'), 'Pong template must include Paddle sprite');
+    const mazeTpl = Sb3Bridge.createTemplateProject('maze');
+    assert.strictEqual(mazeTpl.projectJson.targets[0].costumes[0].name, 'maze_bg', 'Maze template must start on maze_bg');
+
+    // 24.6 Structural contracts in layout.js, app.js, style.css
+    const layoutSrc2 = fs.readFileSync(path.join(__dirname, '..', 'js', 'layout.js'), 'utf8');
+    assert(layoutSrc2.includes('updateStageCard'), 'layout.js must expose updateStageCard');
+    const appSrc2 = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+    assert(appSrc2.includes('preview.stop()'), 'app.js must wire btnStop to preview.stop()');
+    assert(appSrc2.includes('createNewProject'), 'app.js must implement createNewProject()');
+    assert(appSrc2.includes('applyTemplate'), 'app.js must implement applyTemplate()');
+    const cssSrc2 = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+    assert(cssSrc2.includes('.btn-new-proj') && cssSrc2.includes('white-space: nowrap;'), 'style.css must style .btn-new-proj and single-line .palette-chip');
+  }
+
+  console.log('ALL 24 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

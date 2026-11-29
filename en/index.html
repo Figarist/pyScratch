@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.11.0" />
+  <link rel="stylesheet" href="../style.css?v=1.12.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch needs JavaScript. Please enable it in your browser settings and reload the page.</div></noscript>
@@ -196,6 +196,8 @@
     <div class="menu" id="menu-file">
       <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-file-list"><span data-l10n="menu_file">File</span><span class="caret" aria-hidden="true"></span></button>
       <div class="menu-list" id="menu-file-list" role="menu">
+        <button type="button" role="menuitem" id="btn-new-project-menu" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="Create a blank project (white stage and centered sprite)">New project</button>
+        <div class="menu-sep" role="separator"></div>
         <button type="button" role="menuitem" id="btn-open" data-i18n="btn_open" data-i18n-title="btn_open_title" title="Open an .sb3 file or drag &amp; drop .sb3 here">Open .sb3</button>
         <button type="button" role="menuitem" id="btn-save" data-i18n="btn_save">Save .sb3</button>
         <div class="menu-sep" role="separator"></div>
@@ -233,6 +235,7 @@
       </div>
 
         <div class="tab-bar-end">
+          <button type="button" id="btn-new-project" class="btn-new-proj" data-i18n="btn_new_project" data-i18n-title="btn_new_project_title" title="Create a blank project (white stage and centered sprite)">New project</button>
           <div class="menu menu-light" id="menu-templates">
             <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-templates-list"><span data-l10n="menu_templates">Templates</span><span class="caret" aria-hidden="true"></span></button>
             <div class="menu-list" id="menu-templates-list" role="menu">
@@ -656,6 +659,7 @@
       <h2 id="roadmap">Update history &amp; roadmap</h2>
       <h3>Already shipped</h3>
       <ul>
+        <li><strong>v1.12.0</strong> — <strong>New project</strong> button (in File menu and tab bar), 1:1 Scratch 3.0 <strong>Stop / Green Flag</strong> semantics, direction normalization to <code>(-180, 180]</code>, live Stage thumbnail sync, redesigned vector mascot/backdrops &amp; full mini-project templates, SVG <code>viewBox</code> fix, and palette UI polish.</li>
         <li><strong>v1.11.0</strong> — 1:1 Scratch 3.0 UX/UI redesign: <strong>+</strong> Extension Library modal with auto-detection, fixed Sprite Pane &amp; larger Stage buttons, visual <strong>Costumes &amp; Sounds</strong> viewer (thumbnails, checkerboard, center crosshair, Canvas waveform), and authentic compact <strong>Scratch 3.0 Blocks</strong> with C-blocks &amp; input pills.</li>
         <li><strong>v1.10.0</strong> — full <strong>Asset Manager</strong> (delete, audio preview, and reorder costumes, backdrops, and sounds with safe shared-asset cleanup) plus offline <strong>Code Autocomplete / IntelliSense</strong> (commands, <code>@when_*</code> decorators, 5-locale tips, variables, lists, and custom <code>def</code> blocks).</li>
         <li><strong>v1.9.0</strong> — all 5 official Scratch 3.0 hardware extensions (53 blocks): <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong>, and <strong>Go Direct Force &amp; Acceleration</strong> with 4-layer parity, lazy Web Bluetooth bridge, and safe offline defaults.</li>
@@ -698,18 +702,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-en.js?v=1.11.0"></script>
+  <script defer src="../js/default-lang-en.js?v=1.12.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.11.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.11.0"></script>
-  <script defer src="../js/compiler.js?v=1.11.0"></script>
-  <script defer src="../js/decompiler.js?v=1.11.0"></script>
-  <script defer src="../js/preview.js?v=1.11.0"></script>
-  <script defer src="../js/i18n.js?v=1.11.0"></script>
-  <script defer src="../js/inspector.js?v=1.11.0"></script>
-  <script defer src="../js/layout.js?v=1.11.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.11.0"></script>
-  <script defer src="../js/app.js?v=1.11.0"></script>
+  <script defer src="../js/messages.js?v=1.12.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.12.0"></script>
+  <script defer src="../js/compiler.js?v=1.12.0"></script>
+  <script defer src="../js/decompiler.js?v=1.12.0"></script>
+  <script defer src="../js/preview.js?v=1.12.0"></script>
+  <script defer src="../js/i18n.js?v=1.12.0"></script>
+  <script defer src="../js/inspector.js?v=1.12.0"></script>
+  <script defer src="../js/layout.js?v=1.12.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.12.0"></script>
+  <script defer src="../js/app.js?v=1.12.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

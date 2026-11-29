@@ -136,8 +136,8 @@ def clone_fly():
 
 @when_flag_clicked
 def main():
-    switch_backdrop("space_bg")
-    goto(0, 0)
+    switch_backdrop("quiz_bg")
+    goto(-80, -60)
     list_clear("inventory")
     score = 0
 
@@ -198,55 +198,40 @@ def start_pong():
 
 @when_flag_clicked
 def start_maze():
-    switch_backdrop("grid_bg")
+    switch_backdrop("maze_bg")
     pen_clear()
-    pen_up()
-    goto(-180, -120)
-    set_pen_color("#1e293b")
-    set_pen_size(14)
-    pen_down()
-    goto(-180, 120)
-    goto(80, 120)
-    pen_up()
-    goto(-120, 40)
-    set_pen_color("#22c55e")
-    set_pen_size(24)
-    pen_down()
-    goto(160, 110)
-    pen_up()
-    goto(-140, -100)
+    set_size(55)
+    goto(-174, -122)
     say("Дійди до зеленої цілі стрілками!", 2)
 
 @when_key_pressed("up arrow")
 def go_up():
-    point_in_direction(0)
-    move(12)
+    change_y(10)
     if touching_color("#1e293b"):
-        move(-12)
+        change_y(-10)
     if touching_color("#22c55e"):
+        play_sound("pop")
         say("Перемога!", 2)
 
 @when_key_pressed("down arrow")
 def go_down():
-    point_in_direction(180)
-    move(12)
+    change_y(-10)
     if touching_color("#1e293b"):
-        move(-12)
+        change_y(10)
 
 @when_key_pressed("left arrow")
 def go_left():
-    point_in_direction(-90)
-    move(12)
+    change_x(-10)
     if touching_color("#1e293b"):
-        move(-12)
+        change_x(10)
 
 @when_key_pressed("right arrow")
 def go_right():
-    point_in_direction(90)
-    move(12)
+    change_x(10)
     if touching_color("#1e293b"):
-        move(-12)
+        change_x(-10)
     if touching_color("#22c55e"):
+        play_sound("pop")
         say("Перемога!", 2)
 `,
     clicker: `# === ШВИДКИЙ КЛІКЕР (КЛОНИ + ТАЙМЕР) ===
@@ -562,6 +547,17 @@ def catch_target():
       ? new StagePreview(stageCanvas, {
           onBackdropChange: (bg) => {
             if (backdropIndicator) backdropIndicator.textContent = i18nT('backdrop_label', { name: bg });
+            if (state.projectJson && Array.isArray(state.projectJson.targets)) {
+              const stageIdx = state.projectJson.targets.findIndex((t) => t.isStage);
+              const stage = stageIdx >= 0 ? state.projectJson.targets[stageIdx] : null;
+              if (stage && Array.isArray(stage.costumes)) {
+                const bgIdx = stage.costumes.findIndex((c) => c.name === bg);
+                if (bgIdx >= 0) stage.currentCostume = bgIdx;
+                if (typeof PyScratchLayout !== 'undefined' && typeof PyScratchLayout.updateStageCard === 'function') {
+                  PyScratchLayout.updateStageCard(stage, state.assetsMap, state.activeTargetIdx === stageIdx, selectTarget, stageIdx);
+                }
+              }
+            }
           },
           onTelemetry: (t) => {
             updateTelemetryInput(teleX, t.x);
@@ -2615,7 +2611,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.11.0';
+  const DECOMPILER_VERSION = '1.12.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -2922,6 +2918,13 @@ def catch_target():
     const num = Number(rawVal);
     if (!Number.isFinite(num)) return null;
     if (prop === 'size') return Math.max(5, Math.min(500, Math.round(num)));
+    if (prop === 'direction') {
+      if (typeof StagePreview !== 'undefined' && typeof StagePreview.normalizeDirection === 'function') {
+        return Math.round(StagePreview.normalizeDirection(num));
+      }
+      let d = ((((num + 180) % 360) + 360) % 360) - 180;
+      return d === -180 ? 180 : Math.round(d);
+    }
     return Math.round(num);
   }
 
@@ -3211,26 +3214,59 @@ def catch_target():
     chip.onclick = () => insertAtCursor(chip.getAttribute('data-insert'), { smart: true, kind });
   });
 
+  const EXTRA_TEMPLATE_SCRIPTS = {
+    pong: {
+      Paddle: `@when_flag_clicked\ndef follow_mouse():\n    while True:\n        set_x(mouse_x())\n`
+    }
+  };
+
+  function applyTemplate(key) {
+    if (!SNIPPETS[key] || !editor) return;
+    const tpl = typeof Sb3Bridge.createTemplateProject === 'function'
+      ? Sb3Bridge.createTemplateProject(key)
+      : Sb3Bridge.createDefaultProject();
+    loadProject(tpl.projectJson, tpl.assetsMap, getSnippet(key));
+    const extras = EXTRA_TEMPLATE_SCRIPTS[key];
+    if (extras && state.projectJson && Array.isArray(state.projectJson.targets)) {
+      state.projectJson.targets.forEach((t, idx) => {
+        if (!t.isStage && extras[t.name]) {
+          state.codeByTarget.set(idx, extras[t.name]);
+        }
+      });
+    }
+    projectDirty = true;
+    scheduleAutosave();
+    state.highlightedLine = null;
+    updateEditorDecorations();
+    compileAllTargets();
+    const runBtn = document.getElementById('btn-run');
+    if (runBtn) runBtn.click();
+  }
+
   // Snippet buttons
   document.querySelectorAll('.snippet-btn').forEach((btn) => {
     btn.onclick = () => {
       const key = btn.getAttribute('data-snippet');
-      if (SNIPPETS[key] && editor) {
-        const activeTarget = state.projectJson && state.projectJson.targets[state.activeTargetIdx];
-        if (activeTarget && activeTarget.isStage) {
-          const firstSpriteIdx = state.projectJson.targets.findIndex((t) => !t.isStage);
-          if (firstSpriteIdx >= 0) selectTarget(firstSpriteIdx);
-        }
-        editor.value = getSnippet(key);
-        projectDirty = true;
-        scheduleAutosave();
-        state.highlightedLine = null;
-        updateEditorDecorations();
-        compileCurrent(true);
-        const runBtn = document.getElementById('btn-run');
-        if (runBtn) runBtn.click();
-      }
+      applyTemplate(key);
     };
+  });
+
+  function createNewProject() {
+    if (projectDirty && typeof confirm === 'function' && !confirm(i18nT('confirm_new_project'))) {
+      return;
+    }
+    clearAutosave();
+    projectDirty = false;
+    const blank = typeof Sb3Bridge.createBlankProject === 'function'
+      ? Sb3Bridge.createBlankProject()
+      : Sb3Bridge.createDefaultProject();
+    loadProject(blank.projectJson, blank.assetsMap, i18nT('blank_starter_code'));
+    setStatus(i18nT('new_project_created'));
+  }
+
+  ['btn-new-project', 'btn-new-project-menu'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = createNewProject;
   });
 
   // Editor tabs (Код / Образи / Звуки / Блоки / Інспектор / Довідник) are switched by js/layout.js;
@@ -3329,7 +3365,10 @@ def catch_target():
   const btnStop = document.getElementById('btn-stop');
   if (btnStop) {
     btnStop.onclick = () => {
-      if (preview) preview.reset();
+      if (preview) {
+        if (typeof preview.stop === 'function') preview.stop();
+        else preview.reset();
+      }
       setStatus(i18nT('sim_stopped'));
     };
   }
