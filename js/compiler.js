@@ -82,8 +82,33 @@
         'LEFT UP RIGHT', 'RIGHT UP LEFT', 'LEFT RIGHT', 'RIGHT LEFT', 'UP DOWN', 'DOWN UP',
         'UP RIGHT DOWN LEFT', 'UP LEFT DOWN RIGHT', 'UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT'
       ]
-    }
+    },
+    wedoMotor: { label: 'wl_wedoMotor', values: ['motor', 'motor A', 'motor B', 'all motors'] },
+    wedoDirection: { label: 'wl_wedoDirection', values: ['this way', 'that way', 'reverse'] },
+    wedoOp: { label: 'wl_wedoOp', values: ['<', '>'] },
+    wedoTiltAny: { label: 'wl_wedoTiltAny', values: ['up', 'down', 'left', 'right', 'any'] },
+    wedoTilt: { label: 'wl_wedoTilt', values: ['up', 'down', 'left', 'right'] },
+    microbitButton: { label: 'wl_microbitButton', values: ['A', 'B', 'any'] },
+    microbitGesture: { label: 'wl_microbitGesture', values: ['moved', 'shaken', 'jumped'] },
+    microbitTiltAny: { label: 'wl_microbitTiltAny', values: ['front', 'back', 'left', 'right', 'any'] },
+    microbitTilt: { label: 'wl_microbitTilt', values: ['front', 'back', 'left', 'right'] },
+    microbitPin: { label: 'wl_microbitPin', values: ['0', '1', '2'] },
+    ev3MotorPort: { label: 'wl_ev3MotorPort', values: ['A', 'B', 'C', 'D'] },
+    ev3SensorPort: { label: 'wl_ev3SensorPort', values: ['1', '2', '3', '4'] },
+    boostMotor: { label: 'wl_boostMotor', values: ['A', 'B', 'C', 'D', 'AB', 'all'] },
+    boostMotorReporter: { label: 'wl_boostMotorReporter', values: ['A', 'B', 'C', 'D'] },
+    boostDirection: { label: 'wl_boostDirection', values: ['this way', 'that way', 'reverse'] },
+    boostColor: { label: 'wl_boostColor', values: ['any', 'red', 'blue', 'green', 'yellow', 'white', 'black'] },
+    boostTiltAny: { label: 'wl_boostTiltAny', values: ['up', 'down', 'left', 'right', 'any'] },
+    boostTilt: { label: 'wl_boostTilt', values: ['up', 'down', 'left', 'right'] },
+    gdxGesture: { label: 'wl_gdxGesture', values: ['shaken', 'started falling'] },
+    gdxPushPull: { label: 'wl_gdxPushPull', values: ['pushed', 'pulled'] },
+    gdxTiltAny: { label: 'wl_gdxTiltAny', values: ['any', 'front', 'back', 'left', 'right'] },
+    gdxTilt: { label: 'wl_gdxTilt', values: ['front', 'back', 'left', 'right'] },
+    gdxAxis: { label: 'wl_gdxAxis', values: ['x', 'y', 'z'] }
   };
+  const EV3_MOTOR_PORT_TO_ID = { A: '0', B: '1', C: '2', D: '3' };
+  const EV3_SENSOR_PORT_TO_ID = { '1': '0', '2': '1', '3': '2', '4': '3' };
   const SENSING_OF_PROPERTIES = [
     'x position', 'y position', 'direction', 'costume #', 'costume name', 'size', 'volume',
     'backdrop #', 'backdrop name'
@@ -109,7 +134,12 @@
     text2speech: 'text2speech_',
     translate: 'translate_',
     videoSensing: 'videoSensing_',
-    makeymakey: 'makeymakey_'
+    makeymakey: 'makeymakey_',
+    wedo2: 'wedo2_',
+    microbit: 'microbit_',
+    ev3: 'ev3_',
+    boost: 'boost_',
+    gdxfor: 'gdxfor_'
   };
 
   // --- 1. TOKENIZER ---
@@ -1813,6 +1843,147 @@
             };
             return id;
           }
+          case 'wedo_distance':
+            return createBlock('wedo2_getDistance', parentId, {}, {}, { line: expr.line });
+          case 'wedo_tilted': {
+            const id = createBlock('wedo2_isTilted', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              TILT_DIRECTION_ANY: compileMenuOrExpr(a[0], 'wedo2_menu_TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any', id, (v) =>
+                checkChoice(v, 'wedoTiltAny', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'wedo_tilt_angle': {
+            const id = createBlock('wedo2_getTiltAngle', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              TILT_DIRECTION: compileMenuOrExpr(a[0], 'wedo2_menu_TILT_DIRECTION', 'TILT_DIRECTION', 'up', id, (v) =>
+                checkChoice(v, 'wedoTilt', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'microbit_button_pressed': {
+            const id = createBlock('microbit_isButtonPressed', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              BTN: compileMenuOrExpr(a[0], 'microbit_menu_buttons', 'buttons', 'A', id, (v) =>
+                checkChoice(v, 'microbitButton', expr.line, (x) => {
+                  const s = x.trim();
+                  return s.toLowerCase() === 'any' ? 'any' : s.toUpperCase();
+                })
+              )
+            };
+            return id;
+          }
+          case 'microbit_tilted': {
+            const id = createBlock('microbit_isTilted', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              DIRECTION: compileMenuOrExpr(a[0], 'microbit_menu_tiltDirectionAny', 'tiltDirectionAny', 'any', id, (v) =>
+                checkChoice(v, 'microbitTiltAny', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'microbit_tilt_angle': {
+            const id = createBlock('microbit_getTiltAngle', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              DIRECTION: compileMenuOrExpr(a[0], 'microbit_menu_tiltDirection', 'tiltDirection', 'front', id, (v) =>
+                checkChoice(v, 'microbitTilt', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'ev3_motor_position': {
+            const id = createBlock('ev3_getMotorPosition', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              PORT: compileMenuOrExpr(a[0], 'ev3_menu_motorPorts', 'motorPorts', '0', id, (v) => {
+                const port = checkChoice(v, 'ev3MotorPort', expr.line, (x) => x.trim().toUpperCase());
+                return EV3_MOTOR_PORT_TO_ID[port];
+              })
+            };
+            return id;
+          }
+          case 'ev3_button_pressed': {
+            const id = createBlock('ev3_buttonPressed', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              PORT: compileMenuOrExpr(a[0], 'ev3_menu_sensorPorts', 'sensorPorts', '0', id, (v) => {
+                const port = checkChoice(v, 'ev3SensorPort', expr.line, (x) => String(x).trim());
+                return EV3_SENSOR_PORT_TO_ID[port];
+              })
+            };
+            return id;
+          }
+          case 'ev3_distance':
+            return createBlock('ev3_getDistance', parentId, {}, {}, { line: expr.line });
+          case 'ev3_brightness':
+            return createBlock('ev3_getBrightness', parentId, {}, {}, { line: expr.line });
+          case 'boost_motor_position': {
+            const id = createBlock('boost_getMotorPosition', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              MOTOR_REPORTER_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_REPORTER_ID', 'MOTOR_REPORTER_ID', 'A', id, (v) =>
+                checkChoice(v, 'boostMotorReporter', expr.line, (x) => x.trim().toUpperCase())
+              )
+            };
+            return id;
+          }
+          case 'boost_seeing_color': {
+            const id = createBlock('boost_seeingColor', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              COLOR: compileMenuOrExpr(a[0], 'boost_menu_COLOR', 'COLOR', 'any', id, (v) =>
+                checkChoice(v, 'boostColor', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'boost_tilt_angle': {
+            const id = createBlock('boost_getTiltAngle', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              TILT_DIRECTION: compileMenuOrExpr(a[0], 'boost_menu_TILT_DIRECTION', 'TILT_DIRECTION', 'up', id, (v) =>
+                checkChoice(v, 'boostTilt', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'gdx_force':
+            return createBlock('gdxfor_getForce', parentId, {}, {}, { line: expr.line });
+          case 'gdx_tilted': {
+            const id = createBlock('gdxfor_isTilted', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              TILT: compileMenuOrExpr(a[0], 'gdxfor_menu_tiltAnyOptions', 'tiltAnyOptions', 'any', id, (v) =>
+                checkChoice(v, 'gdxTiltAny', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'gdx_tilt_angle': {
+            const id = createBlock('gdxfor_getTilt', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              TILT: compileMenuOrExpr(a[0], 'gdxfor_menu_tiltOptions', 'tiltOptions', 'front', id, (v) =>
+                checkChoice(v, 'gdxTilt', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'gdx_falling':
+            return createBlock('gdxfor_isFreeFalling', parentId, {}, {}, { line: expr.line });
+          case 'gdx_spin_speed': {
+            const id = createBlock('gdxfor_getSpinSpeed', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              DIRECTION: compileMenuOrExpr(a[0], 'gdxfor_menu_axisOptions', 'axisOptions', 'x', id, (v) =>
+                checkChoice(v, 'gdxAxis', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
+          case 'gdx_acceleration': {
+            const id = createBlock('gdxfor_getAcceleration', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              DIRECTION: compileMenuOrExpr(a[0], 'gdxfor_menu_axisOptions', 'axisOptions', 'x', id, (v) =>
+                checkChoice(v, 'gdxAxis', expr.line, (x) => x.trim().toLowerCase())
+              )
+            };
+            return id;
+          }
           case 'list_item':
           case 'local_list_item': {
             const listName = a[0] && a[0].value ? String(a[0].value) : 'list';
@@ -2090,7 +2261,10 @@
         set_tempo: ['music_setTempo', 'TEMPO', 4],
         change_tempo: ['music_changeTempo', 'TEMPO', 4],
         speak: ['text2speech_speakAndWait', 'WORDS', 10],
-        set_video_transparency: ['videoSensing_setVideoTransparency', 'TRANSPARENCY', 4]
+        set_video_transparency: ['videoSensing_setVideoTransparency', 'TRANSPARENCY', 4],
+        wedo_set_light_color: ['wedo2_setLightHue', 'HUE', 4],
+        microbit_display_text: ['microbit_displayText', 'TEXT', 10],
+        boost_set_light_color: ['boost_setLightHue', 'HUE', 4]
       };
 
       if (mapSimple[stmt.name]) {
@@ -2441,6 +2615,195 @@
             )
           };
           return id;
+        case 'wedo_motor_on_for':
+          blocks[id].opcode = 'wedo2_motorOnFor';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'wedo2_menu_MOTOR_ID', 'MOTOR_ID', 'motor', id, (v) =>
+              checkChoice(v, 'wedoMotor', stmt.line, (x) => {
+                const s = x.trim();
+                if (/^motor a$/i.test(s)) return 'motor A';
+                if (/^motor b$/i.test(s)) return 'motor B';
+                if (/^all motors$/i.test(s)) return 'all motors';
+                if (/^motor$/i.test(s)) return 'motor';
+                return s;
+              })
+            ),
+            DURATION: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'wedo_motor_on':
+          blocks[id].opcode = 'wedo2_motorOn';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'wedo2_menu_MOTOR_ID', 'MOTOR_ID', 'motor', id, (v) =>
+              checkChoice(v, 'wedoMotor', stmt.line, (x) => {
+                const s = x.trim();
+                if (/^motor a$/i.test(s)) return 'motor A';
+                if (/^motor b$/i.test(s)) return 'motor B';
+                if (/^all motors$/i.test(s)) return 'all motors';
+                if (/^motor$/i.test(s)) return 'motor';
+                return s;
+              })
+            )
+          };
+          return id;
+        case 'wedo_motor_off':
+          blocks[id].opcode = 'wedo2_motorOff';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'wedo2_menu_MOTOR_ID', 'MOTOR_ID', 'motor', id, (v) =>
+              checkChoice(v, 'wedoMotor', stmt.line, (x) => {
+                const s = x.trim();
+                if (/^motor a$/i.test(s)) return 'motor A';
+                if (/^motor b$/i.test(s)) return 'motor B';
+                if (/^all motors$/i.test(s)) return 'all motors';
+                if (/^motor$/i.test(s)) return 'motor';
+                return s;
+              })
+            )
+          };
+          return id;
+        case 'wedo_set_motor_power':
+          blocks[id].opcode = 'wedo2_startMotorPower';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'wedo2_menu_MOTOR_ID', 'MOTOR_ID', 'motor', id, (v) =>
+              checkChoice(v, 'wedoMotor', stmt.line, (x) => {
+                const s = x.trim();
+                if (/^motor a$/i.test(s)) return 'motor A';
+                if (/^motor b$/i.test(s)) return 'motor B';
+                if (/^all motors$/i.test(s)) return 'all motors';
+                if (/^motor$/i.test(s)) return 'motor';
+                return s;
+              })
+            ),
+            POWER: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'wedo_set_motor_direction':
+          blocks[id].opcode = 'wedo2_setMotorDirection';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'wedo2_menu_MOTOR_ID', 'MOTOR_ID', 'motor', id, (v) =>
+              checkChoice(v, 'wedoMotor', stmt.line, (x) => {
+                const s = x.trim();
+                if (/^motor a$/i.test(s)) return 'motor A';
+                if (/^motor b$/i.test(s)) return 'motor B';
+                if (/^all motors$/i.test(s)) return 'all motors';
+                if (/^motor$/i.test(s)) return 'motor';
+                return s;
+              })
+            ),
+            MOTOR_DIRECTION: compileMenuOrExpr(a[1], 'wedo2_menu_MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way', id, (v) =>
+              checkChoice(v, 'wedoDirection', stmt.line, (x) => x.trim().toLowerCase())
+            )
+          };
+          return id;
+        case 'microbit_display':
+          blocks[id].opcode = 'microbit_displaySymbol';
+          blocks[id].inputs = {
+            MATRIX: compileMenuOrExpr(a[0], 'matrix', 'MATRIX', '0101011111111110111000100', id, (v) => {
+              const clean = String(v).replace(/[^01]/g, '');
+              if (clean.length !== 25) {
+                throw new CompileError(
+                  tr('err_bad_choice', { value: v, what: '5x5 matrix', line: stmt.line, allowed: '"0101011111111110111000100" (25x 0/1)' }),
+                  stmt.line
+                );
+              }
+              return clean;
+            })
+          };
+          return id;
+        case 'microbit_clear_display':
+          blocks[id].opcode = 'microbit_displayClear';
+          return id;
+        case 'ev3_motor_clockwise':
+          blocks[id].opcode = 'ev3_motorTurnClockwise';
+          blocks[id].inputs = {
+            PORT: compileMenuOrExpr(a[0], 'ev3_menu_motorPorts', 'motorPorts', '0', id, (v) => {
+              const port = checkChoice(v, 'ev3MotorPort', stmt.line, (x) => x.trim().toUpperCase());
+              return EV3_MOTOR_PORT_TO_ID[port];
+            }),
+            TIME: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'ev3_motor_counter_clockwise':
+          blocks[id].opcode = 'ev3_motorTurnCounterClockwise';
+          blocks[id].inputs = {
+            PORT: compileMenuOrExpr(a[0], 'ev3_menu_motorPorts', 'motorPorts', '0', id, (v) => {
+              const port = checkChoice(v, 'ev3MotorPort', stmt.line, (x) => x.trim().toUpperCase());
+              return EV3_MOTOR_PORT_TO_ID[port];
+            }),
+            TIME: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'ev3_set_motor_power':
+          blocks[id].opcode = 'ev3_motorSetPower';
+          blocks[id].inputs = {
+            PORT: compileMenuOrExpr(a[0], 'ev3_menu_motorPorts', 'motorPorts', '0', id, (v) => {
+              const port = checkChoice(v, 'ev3MotorPort', stmt.line, (x) => x.trim().toUpperCase());
+              return EV3_MOTOR_PORT_TO_ID[port];
+            }),
+            POWER: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'ev3_beep':
+          blocks[id].opcode = 'ev3_beep';
+          blocks[id].inputs = {
+            NOTE: compileNumMenuOrExpr(a[0], 'note', 'NOTE', '60', id, tr('what_note'), stmt.line),
+            TIME: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'boost_motor_on_for':
+          blocks[id].opcode = 'boost_motorOnFor';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            ),
+            DURATION: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'boost_motor_on_for_rotation':
+          blocks[id].opcode = 'boost_motorOnForRotation';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            ),
+            ROTATION: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'boost_motor_on':
+          blocks[id].opcode = 'boost_motorOn';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            )
+          };
+          return id;
+        case 'boost_motor_off':
+          blocks[id].opcode = 'boost_motorOff';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            )
+          };
+          return id;
+        case 'boost_set_motor_speed':
+          blocks[id].opcode = 'boost_setMotorPower';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            ),
+            POWER: compileInput(a[1], id, 4)
+          };
+          return id;
+        case 'boost_set_motor_direction':
+          blocks[id].opcode = 'boost_setMotorDirection';
+          blocks[id].inputs = {
+            MOTOR_ID: compileMenuOrExpr(a[0], 'boost_menu_MOTOR_ID', 'MOTOR_ID', 'A', id, (v) =>
+              checkChoice(v, 'boostMotor', stmt.line, (x) => (x.trim().toLowerCase() === 'all' ? 'all' : x.trim().toUpperCase()))
+            ),
+            MOTOR_DIRECTION: compileMenuOrExpr(a[1], 'boost_menu_MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way', id, (v) =>
+              checkChoice(v, 'boostDirection', stmt.line, (x) => x.trim().toLowerCase())
+            )
+          };
+          return id;
         case 'list_add':
         case 'local_list_add': {
           const listName = a[0] && a[0].value ? String(a[0].value) : 'list';
@@ -2702,6 +3065,105 @@
         blocks[hatId].inputs = {
           SEQUENCE: compileMenuOrExpr(h.decArgs[0], 'makeymakey_menu_SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT', hatId, (v) =>
             checkChoice(v, 'makeySequence', h.line, (x) => String(x).trim().replace(/\s+/g, ' ').toUpperCase())
+          )
+        };
+      } else if (h.decorator === 'when_wedo_distance') {
+        hatId = createBlock('wedo2_whenDistance', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          OP: compileMenuOrExpr(h.decArgs[0], 'wedo2_menu_OP', 'OP', '<', hatId, (v) =>
+            checkChoice(v, 'wedoOp', h.line, (x) => x.trim())
+          ),
+          REFERENCE: compileInput(h.decArgs[1] || { type: 'Number', value: 50, line: h.line }, hatId, 4)
+        };
+      } else if (h.decorator === 'when_wedo_tilted') {
+        hatId = createBlock('wedo2_whenTilted', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          TILT_DIRECTION_ANY: compileMenuOrExpr(h.decArgs[0], 'wedo2_menu_TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any', hatId, (v) =>
+            checkChoice(v, 'wedoTiltAny', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_microbit_button_pressed') {
+        hatId = createBlock('microbit_whenButtonPressed', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          BTN: compileMenuOrExpr(h.decArgs[0], 'microbit_menu_buttons', 'buttons', 'A', hatId, (v) =>
+            checkChoice(v, 'microbitButton', h.line, (x) => {
+              const s = x.trim();
+              return s.toLowerCase() === 'any' ? 'any' : s.toUpperCase();
+            })
+          )
+        };
+      } else if (h.decorator === 'when_microbit_gesture') {
+        hatId = createBlock('microbit_whenGesture', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          GESTURE: compileMenuOrExpr(h.decArgs[0], 'microbit_menu_gestures', 'gestures', 'moved', hatId, (v) =>
+            checkChoice(v, 'microbitGesture', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_microbit_tilted') {
+        hatId = createBlock('microbit_whenTilted', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          DIRECTION: compileMenuOrExpr(h.decArgs[0], 'microbit_menu_tiltDirectionAny', 'tiltDirectionAny', 'any', hatId, (v) =>
+            checkChoice(v, 'microbitTiltAny', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_microbit_pin_connected') {
+        hatId = createBlock('microbit_whenPinConnected', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          PIN: compileMenuOrExpr(h.decArgs[0], 'microbit_menu_touchPins', 'touchPins', '0', hatId, (v) =>
+            checkChoice(v, 'microbitPin', h.line, (x) => String(x).trim())
+          )
+        };
+      } else if (h.decorator === 'when_ev3_button_pressed') {
+        hatId = createBlock('ev3_whenButtonPressed', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          PORT: compileMenuOrExpr(h.decArgs[0], 'ev3_menu_sensorPorts', 'sensorPorts', '0', hatId, (v) => {
+            const port = checkChoice(v, 'ev3SensorPort', h.line, (x) => String(x).trim());
+            return EV3_SENSOR_PORT_TO_ID[port];
+          })
+        };
+      } else if (h.decorator === 'when_ev3_distance_less_than') {
+        hatId = createBlock('ev3_whenDistanceLessThan', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          DISTANCE: compileInput(h.decArgs[0] || { type: 'Number', value: 5, line: h.line }, hatId, 4)
+        };
+      } else if (h.decorator === 'when_ev3_brightness_less_than') {
+        hatId = createBlock('ev3_whenBrightnessLessThan', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          DISTANCE: compileInput(h.decArgs[0] || { type: 'Number', value: 50, line: h.line }, hatId, 4)
+        };
+      } else if (h.decorator === 'when_boost_color') {
+        hatId = createBlock('boost_whenColor', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          COLOR: compileMenuOrExpr(h.decArgs[0], 'boost_menu_COLOR', 'COLOR', 'any', hatId, (v) =>
+            checkChoice(v, 'boostColor', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_boost_tilted') {
+        hatId = createBlock('boost_whenTilted', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          TILT_DIRECTION_ANY: compileMenuOrExpr(h.decArgs[0], 'boost_menu_TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any', hatId, (v) =>
+            checkChoice(v, 'boostTiltAny', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_gdx_gesture') {
+        hatId = createBlock('gdxfor_whenGesture', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          GESTURE: compileMenuOrExpr(h.decArgs[0], 'gdxfor_menu_gestureOptions', 'gestureOptions', 'shaken', hatId, (v) =>
+            checkChoice(v, 'gdxGesture', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_gdx_force') {
+        hatId = createBlock('gdxfor_whenForcePushedOrPulled', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          PUSH_PULL: compileMenuOrExpr(h.decArgs[0], 'gdxfor_menu_pushPullOptions', 'pushPullOptions', 'pushed', hatId, (v) =>
+            checkChoice(v, 'gdxPushPull', h.line, (x) => x.trim().toLowerCase())
+          )
+        };
+      } else if (h.decorator === 'when_gdx_tilted') {
+        hatId = createBlock('gdxfor_whenTilted', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          TILT: compileMenuOrExpr(h.decArgs[0], 'gdxfor_menu_tiltAnyOptions', 'tiltAnyOptions', 'any', hatId, (v) =>
+            checkChoice(v, 'gdxTiltAny', h.line, (x) => x.trim().toLowerCase())
           )
         };
       } else {

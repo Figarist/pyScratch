@@ -490,7 +490,12 @@ def catch_target():
     ['cat_translate', 'translate("hello", "es") / language()', 'doc_55'],
     ['cat_videoSensing', '@when_video_motion_greater_than(10)', 'doc_56'],
     ['cat_videoSensing', 'video_on("motion", "this sprite") / video_toggle("on") / set_video_transparency(50)', 'doc_57'],
-    ['cat_makeymakey', '@when_makey_key_pressed("SPACE") / @when_makey_sequence_pressed("LEFT UP RIGHT")', 'doc_58']
+    ['cat_makeymakey', '@when_makey_key_pressed("SPACE") / @when_makey_sequence_pressed("LEFT UP RIGHT")', 'doc_58'],
+    ['cat_wedo2', 'wedo_motor_on_for("motor", 1) / wedo_distance() / @when_wedo_tilted("any")', 'doc_59'],
+    ['cat_microbit', '@when_microbit_button_pressed("A") / microbit_display_text("Hi") / microbit_tilt_angle("front")', 'doc_60'],
+    ['cat_ev3', 'ev3_motor_clockwise("A", 1) / ev3_beep(60, 0.5) / ev3_distance() / @when_ev3_button_pressed("1")', 'doc_61'],
+    ['cat_boost', 'boost_motor_on_for("A", 1) / boost_seeing_color("red") / @when_boost_color("any")', 'doc_62'],
+    ['cat_gdxfor', 'gdx_force() / gdx_acceleration("x") / gdx_spin_speed("z") / @when_gdx_gesture("shaken")', 'doc_63']
   ];
 
   const state = {
@@ -2121,7 +2126,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.8.0';
+  const DECOMPILER_VERSION = '1.9.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;

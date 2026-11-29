@@ -1073,9 +1073,9 @@ def cancel_other():
       c.sprite.blocks = {
         b_1: { opcode: 'event_whenflagclicked', next: 'b_2', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 10, y: 10 },
         b_2: { opcode: 'motion_movesteps', next: null, parent: 'b_1', inputs: { STEPS: [1, [4, '10']] }, fields: {}, shadow: false, topLevel: false },
-        b_3: { opcode: 'wedo2_whenDistance', next: 'b_4', parent: null, inputs: { OP: [1, 'b_5'], REFERENCE: [1, [4, '50']] }, fields: {}, shadow: false, topLevel: true, x: 300, y: 300 },
-        b_4: { opcode: 'wedo2_motorOnFor', next: null, parent: 'b_3', inputs: { DURATION: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false },
-        b_5: { opcode: 'wedo2_menu_OP', next: null, parent: 'b_3', inputs: {}, fields: { OP: ['<', null] }, shadow: true, topLevel: false }
+        b_3: { opcode: 'unknownExt_whenCustom', next: 'b_4', parent: null, inputs: { OP: [1, 'b_5'], REFERENCE: [1, [4, '50']] }, fields: {}, shadow: false, topLevel: true, x: 300, y: 300 },
+        b_4: { opcode: 'unknownExt_doAction', next: null, parent: 'b_3', inputs: { DURATION: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false },
+        b_5: { opcode: 'unknownExt_menu_OP', next: null, parent: 'b_3', inputs: {}, fields: { OP: ['<', null] }, shadow: true, topLevel: false }
       };
       c.sprite.comments = {
         cm_dead: { blockId: 'b_2', x: 0, y: 0, width: 100, height: 100, minimized: false, text: 'gone' },
@@ -1084,20 +1084,20 @@ def cancel_other():
       };
       const code = decompileTarget(c.sprite, c.stage);
       assert(code.includes('@when_flag_clicked') && code.includes('move(10)'), 'supported script still decompiles');
-      assert(code.includes('wedo2_whenDistance'), 'unsupported script must be mentioned in a comment');
+      assert(code.includes('unknownExt_whenCustom'), 'unsupported script must be mentioned in a comment');
       assert(!code.includes('невідомий блок'), 'unsupported script must not be half-rendered');
       for (let round = 0; round < 3; round++) {
         compileToScratch(code, c.sprite, c.stage, c.json);
         const o = ops(c.sprite);
-        assert.strictEqual(o.filter((x) => x === 'wedo2_motorOnFor').length, 1, 'raw script kept exactly once (round ' + round + ')');
-        assert.strictEqual(o.filter((x) => x === 'wedo2_whenDistance').length, 1, 'raw hat kept exactly once');
+        assert.strictEqual(o.filter((x) => x === 'unknownExt_doAction').length, 1, 'raw script kept exactly once (round ' + round + ')');
+        assert.strictEqual(o.filter((x) => x === 'unknownExt_whenCustom').length, 1, 'raw hat kept exactly once');
         assert.strictEqual(o.filter((x) => x === 'motion_movesteps').length, 1, 'compiled script not duplicated');
       }
-      const rawHatId = Object.keys(c.sprite.blocks).find((k) => c.sprite.blocks[k].opcode === 'wedo2_whenDistance');
+      const rawHatId = Object.keys(c.sprite.blocks).find((k) => c.sprite.blocks[k].opcode === 'unknownExt_whenCustom');
       const rawHat = c.sprite.blocks[rawHatId];
       assert.notStrictEqual(c.sprite.blocks[rawHat.next].opcode, undefined, 'raw next link resolves');
       assert.strictEqual(c.sprite.blocks[rawHat.next].parent, rawHatId, 'raw parent link follows the id remap');
-      assert.strictEqual(c.sprite.blocks[rawHat.inputs.OP[1]].opcode, 'wedo2_menu_OP', 'raw shadow input follows id remap');
+      assert.strictEqual(c.sprite.blocks[rawHat.inputs.OP[1]].opcode, 'unknownExt_menu_OP', 'raw shadow input follows id remap');
       const flagHat = Object.values(c.sprite.blocks).find((b) => b.opcode === 'event_whenflagclicked');
       assert(flagHat && flagHat.next && c.sprite.blocks[flagHat.next].opcode === 'motion_movesteps', 'compiled script intact next to raw');
       const commentTexts = Object.values(c.sprite.comments).map((cm) => cm.text).sort();
@@ -1115,10 +1115,10 @@ def cancel_other():
         d1: { opcode: 'procedures_definition', next: 'd2', parent: null, inputs: { custom_block: [1, 'p1'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 0 },
         p1: { opcode: 'procedures_prototype', next: null, parent: 'd1', inputs: {}, fields: {}, shadow: true, topLevel: false,
           mutation: { tagName: 'mutation', children: [], proccode: 'jingle %s', argumentids: '["a1"]', argumentnames: '["n"]', argumentdefaults: '[""]', warp: 'false' } },
-        d2: { opcode: 'ev3_motorTurnClockwise', next: null, parent: 'd1', inputs: { TIME: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false }
+        d2: { opcode: 'unknownExt_motorAction', next: null, parent: 'd1', inputs: { TIME: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false }
       };
       compileToScratch('@when_flag_clicked\ndef main():\n    jingle(3)\n', c.sprite, c.stage, c.json);
-      assert(ops(c.sprite).includes('ev3_motorTurnClockwise'), 'raw procedure body preserved');
+      assert(ops(c.sprite).includes('unknownExt_motorAction'), 'raw procedure body preserved');
       const call = Object.values(c.sprite.blocks).find((b) => b.opcode === 'procedures_call');
       assert(call && call.mutation.proccode === 'jingle %s', 'call to a raw custom block compiles');
       assert(compileErr('def jingle(n):\n    move(n)\n') === null, 'sanity: plain def compiles on a fresh sprite');
@@ -2704,7 +2704,476 @@ def on_seq():
     }
   }
 
-  console.log('ALL 20 TEST SUITES PASSED SUCCESSFULLY!');
+    // 20.6 v1.8.0 Audit Regression Checks (H1: negative threshold when video off, H2: non-Makey key breaks sequence & dynamic expr, H3: off-stage region)
+    {
+      // H1: negative threshold must NOT fire when camera is off (curMotion === -1)
+      const simH1 = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simH1.runAst(parse(tokenize('@when_video_motion_greater_than(-5)\ndef on_neg():\n    neg_hits += 1\n')));
+      await new Promise((r) => setTimeout(r, 80));
+      assert.strictEqual(simH1.vars.neg_hits, undefined, 'H1: negative threshold must not fire when camera is off (-1)');
+      simH1.reset();
+
+      // H2: non-Makey key interrupts sequence, dynamic key expression works, and re-entry guard blocks overlap
+      const simH2 = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simH2.runAst(parse(tokenize(`@when_flag_clicked
+def setup():
+    target_k = "SPACE"
+
+@when_makey_key_pressed(target_k)
+def on_dyn():
+    dyn_hits += 1
+
+@when_makey_sequence_pressed("LEFT UP RIGHT")
+def on_seq():
+    seq_hits += 1
+    wait(0.08)
+`)));
+      simH2.triggerKey('space');
+      // Broken sequence: LEFT -> x -> UP -> RIGHT must NOT trigger
+      simH2.triggerKey('left arrow');
+      simH2.triggerKey('x');
+      simH2.triggerKey('up arrow');
+      simH2.triggerKey('right arrow');
+      await new Promise((r) => setTimeout(r, 20));
+      assert.strictEqual(simH2.vars.dyn_hits, 1, 'H2: dynamic expression in @when_makey_key_pressed must evaluate via evalExpr');
+      assert.strictEqual(simH2.vars.seq_hits, undefined, 'H2: non-Makey key x must break LEFT UP RIGHT sequence');
+      // Valid sequence twice rapidly while first is still awaiting wait(0.08) -> active guard keeps count at 1
+      simH2.triggerKey('left arrow');
+      simH2.triggerKey('up arrow');
+      simH2.triggerKey('right arrow');
+      simH2.triggerKey('left arrow');
+      simH2.triggerKey('up arrow');
+      simH2.triggerKey('right arrow');
+      await new Promise((r) => setTimeout(r, 120));
+      assert.strictEqual(simH2.vars.seq_hits, 1, 'H2: active Makey sequence guard must prevent overlapping re-entry');
+      simH2.reset();
+
+      // H3: off-stage region must return { motion: 0, direction: 0 }
+      const fA = new Uint8ClampedArray(48 * 36 * 4);
+      const fB = new Uint8ClampedArray(48 * 36 * 4).fill(255);
+      const offRes = StagePreview.computeVideoMotion(fA, fB, 48, 36, { x0: 100, y0: 0, x1: 120, y1: 10 });
+      assert.deepStrictEqual(offRes, { motion: 0, direction: 0 }, 'H3: out-of-bounds sprite region must return zero motion');
+    }
+
+  console.log('--- 21. Testing v1.9.0 Wave E: Robotics & Hardware Extensions (WeDo 2.0, micro:bit, EV3, BOOST, Go Direct) ---');
+  {
+    const mk = () => {
+      const proj = createDefaultProject();
+      return { json: proj.projectJson, stage: proj.projectJson.targets[0], sprite: proj.projectJson.targets[1] };
+    };
+    const byOp = (t, op) => Object.values(t.blocks).filter((b) => b.opcode === op);
+    const compileErr = (src, onStage = false) => {
+      const c = mk();
+      try {
+        compileToScratch(src, onStage ? c.stage : c.sprite, c.stage, c.json);
+      } catch (e) {
+        return e;
+      }
+      return null;
+    };
+    const roundTrip = (src) => {
+      const c = mk();
+      compileToScratch(src, c.sprite, c.stage, c.json);
+      const dec1 = decompileTarget(c.sprite, c.stage);
+      const c2 = mk();
+      compileToScratch(dec1, c2.sprite, c2.stage, c2.json);
+      const dec2 = decompileTarget(c2.sprite, c2.stage);
+      assert.strictEqual(dec2, dec1, 'Wave E second round-trip must be 100% idempotent');
+      return { c, dec1 };
+    };
+
+    // 21.1 LEGO WeDo 2.0 (11 blocks)
+    {
+      const src = `@when_wedo_distance("<", 50)
+def on_dist():
+    wedo_motor_on_for("motor", 1)
+    wedo_motor_on("motor A")
+    wedo_motor_off("all motors")
+    wedo_set_motor_power("motor B", 80)
+    wedo_set_motor_direction("motor", "reverse")
+    wedo_set_light_color(45)
+    d = wedo_distance()
+    t = wedo_tilted("up")
+    a = wedo_tilt_angle("left")
+
+@when_wedo_tilted("any")
+def on_tilt():
+    pass
+`;
+      const { c, dec1 } = roundTrip(src);
+      assert(c.json.extensions.includes('wedo2'), 'wedo2 extension must be registered');
+      assert.strictEqual(byOp(c.sprite, 'wedo2_motorOnFor').length, 1);
+      assert.strictEqual(byOp(c.sprite, 'wedo2_whenDistance').length, 1);
+      assert.strictEqual(byOp(c.sprite, 'wedo2_getTiltAngle').length, 1);
+      for (const expected of ['wedo_motor_on_for("motor", 1)', 'wedo_set_motor_direction("motor", "reverse")', '@when_wedo_distance("<", 50)', 'wedo_tilt_angle("left")']) {
+        assert(dec1.includes(expected), `WeDo 2.0 decompile missing ${expected}`);
+      }
+      assert(compileErr('@when_flag_clicked\ndef m():\n    wedo_motor_on("motor Z")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = wedo_tilt_angle("diagonal")\n') instanceof CompileError);
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('wedo2'), 'wedo2 extension must drop when unused');
+    }
+
+    // 21.2 micro:bit (10 blocks)
+    {
+      const src = `@when_microbit_button_pressed("A")
+def on_btn():
+    microbit_display("0101011111111110111000100")
+    microbit_display_text("hi!")
+    microbit_clear_display()
+    b = microbit_button_pressed("any")
+    t = microbit_tilted("front")
+    a = microbit_tilt_angle("back")
+
+@when_microbit_gesture("shaken")
+def on_gest():
+    pass
+
+@when_microbit_tilted("any")
+def on_tilt():
+    pass
+
+@when_microbit_pin_connected("0")
+def on_pin():
+    pass
+`;
+      const { c, dec1 } = roundTrip(src);
+      assert(c.json.extensions.includes('microbit'), 'microbit extension must be registered');
+      const disp = byOp(c.sprite, 'microbit_displaySymbol')[0];
+      assert(disp && c.sprite.blocks[disp.inputs.MATRIX[1]].opcode === 'matrix', 'microbit_display must create matrix shadow');
+      assert.strictEqual(c.sprite.blocks[disp.inputs.MATRIX[1]].fields.MATRIX[0], '0101011111111110111000100');
+      assert(dec1.includes('microbit_display("0101011111111110111000100")'));
+      assert(dec1.includes('@when_microbit_pin_connected("0")'));
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = microbit_button_pressed("C")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    microbit_display("101")\n') instanceof CompileError);
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('microbit'), 'microbit extension must drop when unused');
+    }
+
+    // 21.3 LEGO MINDSTORMS EV3 (11 blocks, A..D -> 0..3, 1..4 -> 0..3, brightness DISTANCE input)
+    {
+      const src = `@when_ev3_button_pressed("1")
+def on_btn():
+    ev3_motor_clockwise("A", 1)
+    ev3_motor_counter_clockwise("D", 2)
+    ev3_set_motor_power("B", 75)
+    ev3_beep(60, 0.5)
+    p = ev3_motor_position("C")
+    bp = ev3_button_pressed("4")
+    d = ev3_distance()
+    br = ev3_brightness()
+
+@when_ev3_distance_less_than(5)
+def on_dist():
+    pass
+
+@when_ev3_brightness_less_than(40)
+def on_bright():
+    pass
+`;
+      const { c, dec1 } = roundTrip(src);
+      assert(c.json.extensions.includes('ev3'), 'ev3 extension must be registered');
+      const cw = byOp(c.sprite, 'ev3_motorTurnClockwise')[0];
+      assert.strictEqual(c.sprite.blocks[cw.inputs.PORT[1]].fields.motorPorts[0], '0', 'EV3 motor A must map to port 0');
+      const ccw = byOp(c.sprite, 'ev3_motorTurnCounterClockwise')[0];
+      assert.strictEqual(c.sprite.blocks[ccw.inputs.PORT[1]].fields.motorPorts[0], '3', 'EV3 motor D must map to port 3');
+      const brightHat = byOp(c.sprite, 'ev3_whenBrightnessLessThan')[0];
+      assert.strictEqual(brightHat.inputs.DISTANCE[1][1], '40', 'EV3 whenBrightnessLessThan must store threshold in DISTANCE input');
+      assert(dec1.includes('ev3_motor_clockwise("A", 1)') && dec1.includes('ev3_motor_counter_clockwise("D", 2)'));
+      assert(dec1.includes('ev3_button_pressed("4")') && dec1.includes('@when_ev3_brightness_less_than(40)'));
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = ev3_motor_position("E")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = ev3_button_pressed("5")\n') instanceof CompileError);
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('ev3'), 'ev3 extension must drop when unused');
+    }
+
+    // 21.4 LEGO BOOST (12 blocks)
+    {
+      const src = `@when_boost_color("red")
+def on_col():
+    boost_motor_on_for("A", 1)
+    boost_motor_on_for_rotation("B", 2)
+    boost_motor_on("AB")
+    boost_motor_off("all")
+    boost_set_motor_speed("C", 60)
+    boost_set_motor_direction("D", "that way")
+    boost_set_light_color(30)
+    p = boost_motor_position("A")
+    sc = boost_seeing_color("blue")
+    ta = boost_tilt_angle("down")
+
+@when_boost_tilted("any")
+def on_tilt():
+    pass
+`;
+      const { c, dec1 } = roundTrip(src);
+      assert(c.json.extensions.includes('boost'), 'boost extension must be registered');
+      assert.strictEqual(byOp(c.sprite, 'boost_motorOnForRotation').length, 1);
+      assert.strictEqual(byOp(c.sprite, 'boost_seeingColor').length, 1);
+      assert(dec1.includes('boost_motor_on_for_rotation("B", 2)') && dec1.includes('@when_boost_color("red")'));
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = boost_seeing_color("orange")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    boost_motor_on("Z")\n') instanceof CompileError);
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('boost'), 'boost extension must drop when unused');
+    }
+
+    // 21.5 Go Direct Force & Acceleration (9 blocks)
+    {
+      const src = `@when_gdx_gesture("shaken")
+def on_gest():
+    f = gdx_force()
+    t = gdx_tilted("left")
+    a = gdx_tilt_angle("right")
+    fl = gdx_falling()
+    sp = gdx_spin_speed("y")
+    ac = gdx_acceleration("z")
+
+@when_gdx_force("pushed")
+def on_force():
+    pass
+
+@when_gdx_tilted("any")
+def on_tilt():
+    pass
+`;
+      const { c, dec1 } = roundTrip(src);
+      assert(c.json.extensions.includes('gdxfor'), 'gdxfor extension must be registered');
+      assert.strictEqual(byOp(c.sprite, 'gdxfor_getForce').length, 1);
+      assert.strictEqual(byOp(c.sprite, 'gdxfor_isFreeFalling').length, 1);
+      assert(dec1.includes('gdx_spin_speed("y")') && dec1.includes('gdx_acceleration("z")'));
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = gdx_spin_speed("w")\n') instanceof CompileError);
+      assert(compileErr('@when_gdx_force("twisted")\ndef m():\n    pass\n') instanceof CompileError);
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('gdxfor'), 'gdxfor extension must drop when unused');
+    }
+
+    // 21.6 5-locale formatBlockUk check across all 53 Wave E blocks
+    global.PyScratchI18n = I18n;
+    try {
+      const cAll = mk();
+      compileToScratch(`@when_wedo_distance("<", 50)
+def w1():
+    wedo_motor_on_for("motor", 1)
+    wedo_motor_on("motor")
+    wedo_motor_off("motor")
+    wedo_set_motor_power("motor", 100)
+    wedo_set_motor_direction("motor", "this way")
+    wedo_set_light_color(50)
+    x = wedo_distance()
+    y = wedo_tilted("any")
+    z = wedo_tilt_angle("up")
+
+@when_wedo_tilted("any")
+def w2():
+    pass
+
+@when_microbit_button_pressed("A")
+def m1():
+    microbit_display("0101011111111110111000100")
+    microbit_display_text("hi")
+    microbit_clear_display()
+    a = microbit_button_pressed("A")
+    b = microbit_tilted("any")
+    c = microbit_tilt_angle("front")
+
+@when_microbit_gesture("shaken")
+def m2():
+    pass
+
+@when_microbit_tilted("any")
+def m3():
+    pass
+
+@when_microbit_pin_connected("0")
+def m4():
+    pass
+
+@when_ev3_button_pressed("1")
+def e1():
+    ev3_motor_clockwise("A", 1)
+    ev3_motor_counter_clockwise("A", 1)
+    ev3_set_motor_power("A", 100)
+    ev3_beep(60, 0.5)
+    a = ev3_motor_position("A")
+    b = ev3_button_pressed("1")
+    c = ev3_distance()
+    d = ev3_brightness()
+
+@when_ev3_distance_less_than(5)
+def e2():
+    pass
+
+@when_ev3_brightness_less_than(50)
+def e3():
+    pass
+
+@when_boost_color("red")
+def b1():
+    boost_motor_on_for("A", 1)
+    boost_motor_on_for_rotation("A", 1)
+    boost_motor_on("A")
+    boost_motor_off("A")
+    boost_set_motor_speed("A", 100)
+    boost_set_motor_direction("A", "this way")
+    boost_set_light_color(50)
+    a = boost_motor_position("A")
+    b = boost_seeing_color("red")
+    c = boost_tilt_angle("up")
+
+@when_boost_tilted("any")
+def b2():
+    pass
+
+@when_gdx_gesture("shaken")
+def g1():
+    a = gdx_force()
+    b = gdx_tilted("any")
+    c = gdx_tilt_angle("front")
+    d = gdx_falling()
+    e = gdx_spin_speed("x")
+    f = gdx_acceleration("x")
+
+@when_gdx_force("pushed")
+def g2():
+    pass
+
+@when_gdx_tilted("any")
+def g3():
+    pass
+`, cAll.sprite, cAll.stage, cAll.json);
+      for (const lang of ['uk', 'en', 'pl', 'ru', 'ko']) {
+        I18n.setLang(lang, false);
+        for (const [id, b] of Object.entries(cAll.sprite.blocks)) {
+          if (b.shadow) continue;
+          const fb = formatBlockUk(id, cAll.sprite.blocks);
+          assert(fb.label && fb.label !== b.opcode, `Missing ${lang} formatBlock label for ${b.opcode}`);
+        }
+      }
+    } finally {
+      I18n.setLang('uk', false);
+      delete global.PyScratchI18n;
+    }
+
+    // 21.7 StagePreview offline defaults, simulated hardwareState, timed commands & mocked Web Bluetooth cleanup
+    {
+      const prevNav = global.navigator;
+      try {
+        // Offline fallback (no navigator.bluetooth): sensors return 0/false, commands never throw
+        Object.defineProperty(global, 'navigator', { value: {}, configurable: true, writable: true });
+        const simOff = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        await simOff.runAst(parse(tokenize(`@when_flag_clicked
+def main():
+    wd = wedo_distance()
+    wt = wedo_tilted("any")
+    mb = microbit_button_pressed("A")
+    ed = ev3_distance()
+    eb = ev3_brightness()
+    bc = boost_seeing_color("red")
+    gf = gdx_force()
+    gfl = gdx_falling()
+    wedo_motor_on_for("motor", 0.01)
+    ev3_motor_clockwise("A", 0.01)
+    ev3_beep(60, 0.01)
+    boost_motor_on_for("A", 0.01)
+    boost_motor_on_for_rotation("A", 0.05)
+    microbit_display_text("ok")
+    wedo_set_light_color(25)
+    boost_set_light_color(75)
+`)));
+        assert.strictEqual(simOff.vars.wd, 0);
+        assert.strictEqual(simOff.vars.wt, false);
+        assert.strictEqual(simOff.vars.mb, false);
+        assert.strictEqual(simOff.vars.ed, 0);
+        assert.strictEqual(simOff.vars.eb, 0);
+        assert.strictEqual(simOff.vars.bc, false);
+        assert.strictEqual(simOff.vars.gf, 0);
+        assert.strictEqual(simOff.vars.gfl, false);
+        assert.strictEqual(simOff.hardwareState.microbit.text, 'ok');
+        assert.strictEqual(simOff.hardwareState.wedo2.lightHue, 25);
+        assert.strictEqual(simOff.hardwareState.boost.lightHue, 75);
+        assert.strictEqual(await simOff.connectHardware('microbit'), null, 'connectHardware without BLE must return null safely');
+        simOff.reset();
+
+        // Simulated hardwareState & edge-triggered hardware hats
+        const simSim = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        await simSim.runAst(parse(tokenize(`@when_wedo_distance("<", 30)
+def h_wedo():
+    h_wedo_cnt += 1
+
+@when_microbit_button_pressed("A")
+def h_mb():
+    h_mb_cnt += 1
+
+@when_ev3_brightness_less_than(20)
+def h_ev3():
+    h_ev3_cnt += 1
+
+@when_boost_color("red")
+def h_boost():
+    h_boost_cnt += 1
+
+@when_gdx_force("pushed")
+def h_gdx():
+    h_gdx_cnt += 1
+`)));
+        simSim.hardwareState.wedo2.distance = 10;
+        simSim.hardwareState.microbit.buttons.A = true;
+        simSim.hardwareState.ev3.brightness = 5;
+        simSim.hardwareState.boost.color = 'red';
+        simSim.hardwareState.gdxfor.force = 4;
+        await new Promise((r) => setTimeout(r, 90));
+        assert.strictEqual(simSim.vars.h_wedo_cnt, 1, 'WeDo distance hat must fire once on rising edge');
+        assert.strictEqual(simSim.vars.h_mb_cnt, 1, 'micro:bit button hat must fire once on rising edge');
+        assert.strictEqual(simSim.vars.h_ev3_cnt, 1, 'EV3 brightness hat must fire once on rising edge');
+        assert.strictEqual(simSim.vars.h_boost_cnt, 1, 'BOOST color hat must fire once on rising edge');
+        assert.strictEqual(simSim.vars.h_gdx_cnt, 1, 'Go Direct force hat must fire once on rising edge');
+        simSim.reset();
+
+        // Mocked Web Bluetooth: connectHardware() connects GATT, reset() & stop("all") cleanly disconnect
+        let btRequests = 0;
+        let gattDisconnects = 0;
+        const makeMockDevice = () => {
+          const gatt = {
+            connected: false,
+            connect: async () => { gatt.connected = true; return gatt; },
+            disconnect: () => { if (gatt.connected) { gatt.connected = false; gattDisconnects++; } }
+          };
+          return { name: 'BBC micro:bit', gatt, addEventListener() {} };
+        };
+        Object.defineProperty(global, 'navigator', {
+          value: { bluetooth: { requestDevice: async () => { btRequests++; return makeMockDevice(); } } },
+          configurable: true,
+          writable: true
+        });
+        const simBle = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        // Zero overhead: normal script never touches BLE
+        await simBle.runAst(parse(tokenize('@when_flag_clicked\ndef m():\n    move(10)\n')));
+        assert.strictEqual(btRequests, 0, 'Non-hardware script must not invoke Web Bluetooth');
+        // Connect and disconnect via reset()
+        assert(await simBle.connectHardware('microbit'), 'connectHardware must resolve truthy when BLE connects');
+        assert.strictEqual(btRequests, 1);
+        simBle.reset();
+        assert.strictEqual(gattDisconnects, 1, 'reset() must disconnect active BLE GATT device');
+        // Connect and disconnect via stop("all")
+        assert(await simBle.connectHardware('wedo2'), 'connectHardware(wedo2) must resolve truthy');
+        await simBle.runAst(parse(tokenize('@when_flag_clicked\ndef m():\n    stop("all")\n')));
+        assert.strictEqual(gattDisconnects, 2, 'stop("all") must disconnect active BLE GATT device');
+      } finally {
+        Object.defineProperty(global, 'navigator', { value: prevNav, configurable: true, writable: true });
+      }
+    }
+
+    // 21.8 5-locale HTML categories & palette chips for Wave E
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      for (const cat of ['wedo2', 'microbit', 'ev3', 'boost', 'gdxfor']) {
+        assert(html.includes(`data-category="${cat}"`), `${rel} must include ${cat} category`);
+        assert(html.includes(`data-group="${cat}"`), `${rel} must include ${cat} flyout group`);
+      }
+    }
+  }
+
+  console.log('ALL 21 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

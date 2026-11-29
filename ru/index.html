@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.8.0" />
+  <link rel="stylesheet" href="../style.css?v=1.9.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">Для работы pyScratch нужен включённый JavaScript. Включите его в настройках браузера и обновите страницу.</div></noscript>
@@ -269,6 +269,11 @@
         <button type="button" class="category-item" data-category="translate" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">Перевод</span></button>
         <button type="button" class="category-item" data-category="videoSensing" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_videoSensing">Видеораспознавание</span></button>
         <button type="button" class="category-item" data-category="makeymakey" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_makeymakey">Makey Makey</span></button>
+        <button type="button" class="category-item" data-category="wedo2" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_wedo2">WeDo 2.0</span></button>
+        <button type="button" class="category-item" data-category="microbit" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_microbit">micro:bit</span></button>
+        <button type="button" class="category-item" data-category="ev3" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_ev3">EV3</span></button>
+        <button type="button" class="category-item" data-category="boost" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_boost">BOOST</span></button>
+        <button type="button" class="category-item" data-category="gdxfor" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_gdxfor">Go Direct</span></button>
           </nav>
 
           <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="Нажмите, чтобы вставить команду в курсор">
@@ -458,6 +463,74 @@
           <button type="button" class="palette-chip hat" data-insert="@when_makey_key_pressed(&quot;SPACE&quot;)\ndef on_makey():\n    move(10)\n">@when_makey_key_pressed(&quot;SPACE&quot;)</button>
           <button type="button" class="palette-chip hat" data-insert="@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)\ndef on_seq():\n    say(&quot;Комбо!&quot;, 1)\n">@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)</button>
         </section>
+        <section class="flyout-group hidden" data-group="wedo2" aria-labelledby="fh-wedo2">
+          <h3 class="flyout-title" id="fh-wedo2" data-l10n="cat_wedo2">WeDo 2.0</h3>
+          <button type="button" class="palette-chip" data-insert="wedo_motor_on_for(&quot;motor&quot;, 1)">wedo_motor_on_for(&quot;motor&quot;, 1)</button>
+          <button type="button" class="palette-chip" data-insert="wedo_motor_on(&quot;motor&quot;)">wedo_motor_on(&quot;motor&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="wedo_motor_off(&quot;motor&quot;)">wedo_motor_off(&quot;motor&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="wedo_set_motor_power(&quot;motor&quot;, 100)">wedo_set_motor_power(&quot;motor&quot;, 100)</button>
+          <button type="button" class="palette-chip" data-insert="wedo_set_motor_direction(&quot;motor&quot;, &quot;this way&quot;)">wedo_set_motor_direction(...)</button>
+          <button type="button" class="palette-chip" data-insert="wedo_set_light_color(50)">wedo_set_light_color(50)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_wedo_distance(&quot;&lt;&quot;, 50)\ndef on_wedo_dist():\n    move(10)\n">@when_wedo_distance(&quot;&lt;&quot;, 50)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_wedo_tilted(&quot;any&quot;)\ndef on_wedo_tilt():\n    move(10)\n">@when_wedo_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="wedo_distance()">wedo_distance()</button>
+          <button type="button" class="palette-chip reporter" data-insert="wedo_tilted(&quot;any&quot;)">wedo_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="wedo_tilt_angle(&quot;up&quot;)">wedo_tilt_angle(&quot;up&quot;)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="microbit" aria-labelledby="fh-microbit">
+          <h3 class="flyout-title" id="fh-microbit" data-l10n="cat_microbit">micro:bit</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_microbit_button_pressed(&quot;A&quot;)\ndef on_mb_btn():\n    move(10)\n">@when_microbit_button_pressed(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="microbit_button_pressed(&quot;A&quot;)">microbit_button_pressed(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_microbit_gesture(&quot;shaken&quot;)\ndef on_mb_gest():\n    move(10)\n">@when_microbit_gesture(&quot;shaken&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="microbit_display(&quot;0101011111111110111000100&quot;)">microbit_display(&quot;01010...&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="microbit_display_text(&quot;hello!&quot;)">microbit_display_text(&quot;hello!&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="microbit_clear_display()">microbit_clear_display()</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_microbit_tilted(&quot;any&quot;)\ndef on_mb_tilt():\n    move(10)\n">@when_microbit_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="microbit_tilted(&quot;any&quot;)">microbit_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="microbit_tilt_angle(&quot;front&quot;)">microbit_tilt_angle(&quot;front&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_microbit_pin_connected(&quot;0&quot;)\ndef on_mb_pin():\n    move(10)\n">@when_microbit_pin_connected(&quot;0&quot;)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="ev3" aria-labelledby="fh-ev3">
+          <h3 class="flyout-title" id="fh-ev3" data-l10n="cat_ev3">EV3</h3>
+          <button type="button" class="palette-chip" data-insert="ev3_motor_clockwise(&quot;A&quot;, 1)">ev3_motor_clockwise(&quot;A&quot;, 1)</button>
+          <button type="button" class="palette-chip" data-insert="ev3_motor_counter_clockwise(&quot;A&quot;, 1)">ev3_motor_counter_clockwise(...)</button>
+          <button type="button" class="palette-chip" data-insert="ev3_set_motor_power(&quot;A&quot;, 100)">ev3_set_motor_power(&quot;A&quot;, 100)</button>
+          <button type="button" class="palette-chip reporter" data-insert="ev3_motor_position(&quot;A&quot;)">ev3_motor_position(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_ev3_button_pressed(&quot;1&quot;)\ndef on_ev3_btn():\n    move(10)\n">@when_ev3_button_pressed(&quot;1&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_ev3_distance_less_than(5)\ndef on_ev3_dist():\n    move(10)\n">@when_ev3_distance_less_than(5)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_ev3_brightness_less_than(50)\ndef on_ev3_bright():\n    move(10)\n">@when_ev3_brightness_less_than(50)</button>
+          <button type="button" class="palette-chip reporter" data-insert="ev3_button_pressed(&quot;1&quot;)">ev3_button_pressed(&quot;1&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="ev3_distance()">ev3_distance()</button>
+          <button type="button" class="palette-chip reporter" data-insert="ev3_brightness()">ev3_brightness()</button>
+          <button type="button" class="palette-chip" data-insert="ev3_beep(60, 0.5)">ev3_beep(60, 0.5)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="boost" aria-labelledby="fh-boost">
+          <h3 class="flyout-title" id="fh-boost" data-l10n="cat_boost">BOOST</h3>
+          <button type="button" class="palette-chip" data-insert="boost_motor_on_for(&quot;A&quot;, 1)">boost_motor_on_for(&quot;A&quot;, 1)</button>
+          <button type="button" class="palette-chip" data-insert="boost_motor_on_for_rotation(&quot;A&quot;, 1)">boost_motor_on_for_rotation(...)</button>
+          <button type="button" class="palette-chip" data-insert="boost_motor_on(&quot;A&quot;)">boost_motor_on(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="boost_motor_off(&quot;A&quot;)">boost_motor_off(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="boost_set_motor_speed(&quot;A&quot;, 100)">boost_set_motor_speed(&quot;A&quot;, 100)</button>
+          <button type="button" class="palette-chip" data-insert="boost_set_motor_direction(&quot;A&quot;, &quot;this way&quot;)">boost_set_motor_direction(...)</button>
+          <button type="button" class="palette-chip reporter" data-insert="boost_motor_position(&quot;A&quot;)">boost_motor_position(&quot;A&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_boost_color(&quot;any&quot;)\ndef on_boost_col():\n    move(10)\n">@when_boost_color(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="boost_seeing_color(&quot;red&quot;)">boost_seeing_color(&quot;red&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_boost_tilted(&quot;any&quot;)\ndef on_boost_tilt():\n    move(10)\n">@when_boost_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="boost_tilt_angle(&quot;up&quot;)">boost_tilt_angle(&quot;up&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="boost_set_light_color(50)">boost_set_light_color(50)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="gdxfor" aria-labelledby="fh-gdxfor">
+          <h3 class="flyout-title" id="fh-gdxfor" data-l10n="cat_gdxfor">Go Direct</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_gdx_gesture(&quot;shaken&quot;)\ndef on_gdx_gest():\n    move(10)\n">@when_gdx_gesture(&quot;shaken&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_gdx_force(&quot;pushed&quot;)\ndef on_gdx_force():\n    move(10)\n">@when_gdx_force(&quot;pushed&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_force()">gdx_force()</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_gdx_tilted(&quot;any&quot;)\ndef on_gdx_tilt():\n    move(10)\n">@when_gdx_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_tilted(&quot;any&quot;)">gdx_tilted(&quot;any&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_tilt_angle(&quot;front&quot;)">gdx_tilt_angle(&quot;front&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_falling()">gdx_falling()</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_spin_speed(&quot;x&quot;)">gdx_spin_speed(&quot;x&quot;)</button>
+          <button type="button" class="palette-chip reporter" data-insert="gdx_acceleration(&quot;x&quot;)">gdx_acceleration(&quot;x&quot;)</button>
+        </section>
           </div>
 
           <div class="code-col">
@@ -573,13 +646,14 @@
       <h2>Честно об ограничениях</h2>
       <ul>
         <li>Это не полноценный Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-строки, <code>**</code> и выражение <code>a if b else c</code> не поддерживаются — компилятор прямо об этом сообщит.</li>
-        <li>Скрипты с блоками аппаратных расширений, которые ещё в очереди (например, LEGO WeDo 2.0, micro:bit или EV3), остаются в проекте и сохраняются без изменений, но в редакторе пока виден только комментарий.</li>
+        <li>Нестандартные сторонние расширения Scratch остаются в проекте и сохраняются без изменений с комментарием в редакторе. Для 5 встроенных аппаратных расширений (WeDo 2.0, micro:bit, EV3, BOOST, Go Direct) браузеры без Web Bluetooth или без подключённого устройства безопасно возвращают значения Scratch по умолчанию (<code>0</code> / <code>false</code>).</li>
         <li>Встроенная сцена — автономный Canvas 2D симулятор: <code>translate()</code> возвращает текст без изменений, потому что предпросмотр не выходит в интернет, а между Canvas 2D и WebGL-движком Scratch возможны мелкие отличия. Окончательный результат всегда проверяйте в Scratch.</li>
         <li>Сообщения об ошибках компилятора, подписи дерева блоков и служебные комментарии конвертера переведены на пять языков: украинский, английский, польский, русский и корейский.</li>
       </ul>
       <h2 id="roadmap">История обновлений и дорожная карта</h2>
       <h3>Что уже добавлено</h3>
       <ul>
+        <li><strong>v1.9.0</strong> — все 5 официальных аппаратных расширений Scratch 3.0 (53 блока): <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> и <strong>Go Direct Force &amp; Acceleration</strong> с 4-слойным паритетом, ленивым Web Bluetooth и офлайн-дефолтами.</li>
         <li><strong>v1.8.0</strong> — полная поддержка расширений <strong>Video Sensing</strong> (живая веб-камера, оптическое определение движения и направления, прозрачность видеослоя, <code>@when_video_motion_greater_than</code>) и <strong>Makey Makey</strong> (<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>).</li>
         <li><strong>v1.7.0</strong> — попиксельный hit-test костюмов (<code>touching()</code> и клики по сцене), повёрнутый / pivot-offset bounding-box для <code>if_on_edge_bounce()</code>, Canvas 2D шейдеры эффектов «рыбий глаз» (<code>fisheye</code>) и «вихрь» (<code>whirl</code>), живой микрофон Web Audio для <code>loudness()</code> и <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
         <li><strong>v1.6.0</strong> — Python-синтаксис списков и строк (1-based <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) и двустороннее сохранение комментариев на блоках (<code>#</code> ↔ <code>target.comments</code>).</li>
@@ -587,7 +661,6 @@
       </ul>
       <h3>Что планируется дальше</h3>
       <ul>
-        <li><strong>v1.9 (Робототехника и датчики)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> и <strong>Go Direct Force &amp; Acceleration</strong> (компилятор/декомпилятор + Web Bluetooth в Chrome/Edge).</li>
         <li><strong>v1.10 (IDE и ассеты)</strong> — удаление, прослушивание и изменение порядка костюмов и звуков, автодополнение команд (Autocomplete) в редакторе кода.</li>
       </ul>
       <h2>Приватность: проект не покидает браузер</h2>
@@ -620,17 +693,17 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ru.js?v=1.8.0"></script>
+  <script defer src="../js/default-lang-ru.js?v=1.9.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.8.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.8.0"></script>
-  <script defer src="../js/compiler.js?v=1.8.0"></script>
-  <script defer src="../js/decompiler.js?v=1.8.0"></script>
-  <script defer src="../js/preview.js?v=1.8.0"></script>
-  <script defer src="../js/i18n.js?v=1.8.0"></script>
-  <script defer src="../js/inspector.js?v=1.8.0"></script>
-  <script defer src="../js/layout.js?v=1.8.0"></script>
-  <script defer src="../js/app.js?v=1.8.0"></script>
+  <script defer src="../js/messages.js?v=1.9.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.9.0"></script>
+  <script defer src="../js/compiler.js?v=1.9.0"></script>
+  <script defer src="../js/decompiler.js?v=1.9.0"></script>
+  <script defer src="../js/preview.js?v=1.9.0"></script>
+  <script defer src="../js/i18n.js?v=1.9.0"></script>
+  <script defer src="../js/inspector.js?v=1.9.0"></script>
+  <script defer src="../js/layout.js?v=1.9.0"></script>
+  <script defer src="../js/app.js?v=1.9.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

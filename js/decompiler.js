@@ -66,8 +66,30 @@
     'color_is_touching_color', 'distance_to', 'random', 'join', 'letter_of', 'length_of',
     'len', 'contains', 'round_num', 'round', 'math_op', 'abs', 'floor', 'ceil', 'ceiling',
     'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'pow10',
-    'video_on', 'video_toggle', 'set_video_transparency'
+    'video_on', 'video_toggle', 'set_video_transparency',
+    'wedo_motor_on_for', 'wedo_motor_on', 'wedo_motor_off', 'wedo_set_motor_power',
+    'wedo_set_motor_direction', 'wedo_set_light_color', 'wedo_distance', 'wedo_tilted',
+    'wedo_tilt_angle',
+    'microbit_button_pressed', 'microbit_display', 'microbit_display_text',
+    'microbit_clear_display', 'microbit_tilted', 'microbit_tilt_angle',
+    'ev3_motor_clockwise', 'ev3_motor_counter_clockwise', 'ev3_set_motor_power',
+    'ev3_motor_position', 'ev3_button_pressed', 'ev3_distance', 'ev3_brightness', 'ev3_beep',
+    'boost_motor_on_for', 'boost_motor_on_for_rotation', 'boost_motor_on', 'boost_motor_off',
+    'boost_set_motor_speed', 'boost_set_motor_direction', 'boost_motor_position',
+    'boost_seeing_color', 'boost_tilt_angle', 'boost_set_light_color',
+    'gdx_force', 'gdx_tilted', 'gdx_tilt_angle', 'gdx_falling', 'gdx_spin_speed', 'gdx_acceleration'
   ]);
+  const EV3_ID_TO_MOTOR_PORT = { '0': 'A', '1': 'B', '2': 'C', '3': 'D' };
+  const EV3_ID_TO_SENSOR_PORT = { '0': '1', '1': '2', '2': '3', '3': '4' };
+  function mapMenuLiteral(exprStr, mapObj) {
+    try {
+      const parsed = JSON.parse(exprStr);
+      if (typeof parsed === 'string' && Object.prototype.hasOwnProperty.call(mapObj, parsed)) {
+        return JSON.stringify(mapObj[parsed]);
+      }
+    } catch (_) {}
+    return exprStr;
+  }
 
   function createBlockReader(blocks, target = null, stageTarget = null, onUnknown = null) {
     function isLocalVar(varName, varId) {
@@ -460,6 +482,44 @@
           return `translate(${readInput(b, 'WORDS')}, ${readMenuOrExpr(b, 'LANGUAGE', 'languages', 'en')})`;
         case 'videoSensing_videoOn':
           return `video_on(${readMenuOrExpr(b, 'ATTRIBUTE', 'ATTRIBUTE', 'motion')}, ${readMenuOrExpr(b, 'SUBJECT', 'SUBJECT', 'this sprite')})`;
+        case 'wedo2_getDistance':
+          return 'wedo_distance()';
+        case 'wedo2_isTilted':
+          return `wedo_tilted(${readMenuOrExpr(b, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any')})`;
+        case 'wedo2_getTiltAngle':
+          return `wedo_tilt_angle(${readMenuOrExpr(b, 'TILT_DIRECTION', 'TILT_DIRECTION', 'up')})`;
+        case 'microbit_isButtonPressed':
+          return `microbit_button_pressed(${readMenuOrExpr(b, 'BTN', 'buttons', 'A')})`;
+        case 'microbit_isTilted':
+          return `microbit_tilted(${readMenuOrExpr(b, 'DIRECTION', 'tiltDirectionAny', 'any')})`;
+        case 'microbit_getTiltAngle':
+          return `microbit_tilt_angle(${readMenuOrExpr(b, 'DIRECTION', 'tiltDirection', 'front')})`;
+        case 'ev3_getMotorPosition':
+          return `ev3_motor_position(${mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT)})`;
+        case 'ev3_buttonPressed':
+          return `ev3_button_pressed(${mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'sensorPorts', '0'), EV3_ID_TO_SENSOR_PORT)})`;
+        case 'ev3_getDistance':
+          return 'ev3_distance()';
+        case 'ev3_getBrightness':
+          return 'ev3_brightness()';
+        case 'boost_getMotorPosition':
+          return `boost_motor_position(${readMenuOrExpr(b, 'MOTOR_REPORTER_ID', 'MOTOR_REPORTER_ID', 'A')})`;
+        case 'boost_seeingColor':
+          return `boost_seeing_color(${readMenuOrExpr(b, 'COLOR', 'COLOR', 'any')})`;
+        case 'boost_getTiltAngle':
+          return `boost_tilt_angle(${readMenuOrExpr(b, 'TILT_DIRECTION', 'TILT_DIRECTION', 'up')})`;
+        case 'gdxfor_getForce':
+          return 'gdx_force()';
+        case 'gdxfor_isTilted':
+          return `gdx_tilted(${readMenuOrExpr(b, 'TILT', 'tiltAnyOptions', 'any')})`;
+        case 'gdxfor_getTilt':
+          return `gdx_tilt_angle(${readMenuOrExpr(b, 'TILT', 'tiltOptions', 'front')})`;
+        case 'gdxfor_isFreeFalling':
+          return 'gdx_falling()';
+        case 'gdxfor_getSpinSpeed':
+          return `gdx_spin_speed(${readMenuOrExpr(b, 'DIRECTION', 'axisOptions', 'x')})`;
+        case 'gdxfor_getAcceleration':
+          return `gdx_acceleration(${readMenuOrExpr(b, 'DIRECTION', 'axisOptions', 'x')})`;
         case 'data_itemoflist': {
           const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
           if (canUsePythonicList(listName, listId, false)) {
@@ -869,6 +929,66 @@
           case 'videoSensing_setVideoTransparency':
             lines.push(`${pad}set_video_transparency(${readInput(b, 'TRANSPARENCY')})`);
             break;
+          case 'wedo2_motorOnFor':
+            lines.push(`${pad}wedo_motor_on_for(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor')}, ${readInput(b, 'DURATION')})`);
+            break;
+          case 'wedo2_motorOn':
+            lines.push(`${pad}wedo_motor_on(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor')})`);
+            break;
+          case 'wedo2_motorOff':
+            lines.push(`${pad}wedo_motor_off(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor')})`);
+            break;
+          case 'wedo2_startMotorPower':
+            lines.push(`${pad}wedo_set_motor_power(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor')}, ${readInput(b, 'POWER')})`);
+            break;
+          case 'wedo2_setMotorDirection':
+            lines.push(`${pad}wedo_set_motor_direction(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor')}, ${readMenuOrExpr(b, 'MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way')})`);
+            break;
+          case 'wedo2_setLightHue':
+            lines.push(`${pad}wedo_set_light_color(${readInput(b, 'HUE')})`);
+            break;
+          case 'microbit_displaySymbol':
+            lines.push(`${pad}microbit_display(${readMenuOrExpr(b, 'MATRIX', 'MATRIX', '0101011111111110111000100')})`);
+            break;
+          case 'microbit_displayText':
+            lines.push(`${pad}microbit_display_text(${readInput(b, 'TEXT')})`);
+            break;
+          case 'microbit_displayClear':
+            lines.push(`${pad}microbit_clear_display()`);
+            break;
+          case 'ev3_motorTurnClockwise':
+            lines.push(`${pad}ev3_motor_clockwise(${mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT)}, ${readInput(b, 'TIME')})`);
+            break;
+          case 'ev3_motorTurnCounterClockwise':
+            lines.push(`${pad}ev3_motor_counter_clockwise(${mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT)}, ${readInput(b, 'TIME')})`);
+            break;
+          case 'ev3_motorSetPower':
+            lines.push(`${pad}ev3_set_motor_power(${mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT)}, ${readInput(b, 'POWER')})`);
+            break;
+          case 'ev3_beep':
+            lines.push(`${pad}ev3_beep(${readNumMenuOrExpr(b, 'NOTE', 'NOTE', 60)}, ${readInput(b, 'TIME')})`);
+            break;
+          case 'boost_motorOnFor':
+            lines.push(`${pad}boost_motor_on_for(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')}, ${readInput(b, 'DURATION')})`);
+            break;
+          case 'boost_motorOnForRotation':
+            lines.push(`${pad}boost_motor_on_for_rotation(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')}, ${readInput(b, 'ROTATION')})`);
+            break;
+          case 'boost_motorOn':
+            lines.push(`${pad}boost_motor_on(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')})`);
+            break;
+          case 'boost_motorOff':
+            lines.push(`${pad}boost_motor_off(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')})`);
+            break;
+          case 'boost_setMotorPower':
+            lines.push(`${pad}boost_set_motor_speed(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')}, ${readInput(b, 'POWER')})`);
+            break;
+          case 'boost_setMotorDirection':
+            lines.push(`${pad}boost_set_motor_direction(${readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A')}, ${readMenuOrExpr(b, 'MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way')})`);
+            break;
+          case 'boost_setLightHue':
+            lines.push(`${pad}boost_set_light_color(${readInput(b, 'HUE')})`);
+            break;
 
           case 'sensing_askandwait':
             lines.push(`${pad}ask(${readInput(b, 'QUESTION')})`);
@@ -1151,6 +1271,48 @@
         const seqExpr = readMenuOrExpr(hat, 'SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT');
         dec = `@when_makey_sequence_pressed(${seqExpr})`;
         fnName = `on_makey_seq_${handlerIndex}`;
+      } else if (hat.opcode === 'wedo2_whenDistance') {
+        dec = `@when_wedo_distance(${readMenuOrExpr(hat, 'OP', 'OP', '<')}, ${readInput(hat, 'REFERENCE')})`;
+        fnName = `on_wedo_dist_${handlerIndex}`;
+      } else if (hat.opcode === 'wedo2_whenTilted') {
+        dec = `@when_wedo_tilted(${readMenuOrExpr(hat, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any')})`;
+        fnName = `on_wedo_tilt_${handlerIndex}`;
+      } else if (hat.opcode === 'microbit_whenButtonPressed') {
+        dec = `@when_microbit_button_pressed(${readMenuOrExpr(hat, 'BTN', 'buttons', 'A')})`;
+        fnName = `on_mb_btn_${handlerIndex}`;
+      } else if (hat.opcode === 'microbit_whenGesture') {
+        dec = `@when_microbit_gesture(${readMenuOrExpr(hat, 'GESTURE', 'gestures', 'moved')})`;
+        fnName = `on_mb_gest_${handlerIndex}`;
+      } else if (hat.opcode === 'microbit_whenTilted') {
+        dec = `@when_microbit_tilted(${readMenuOrExpr(hat, 'DIRECTION', 'tiltDirectionAny', 'any')})`;
+        fnName = `on_mb_tilt_${handlerIndex}`;
+      } else if (hat.opcode === 'microbit_whenPinConnected') {
+        dec = `@when_microbit_pin_connected(${readMenuOrExpr(hat, 'PIN', 'touchPins', '0')})`;
+        fnName = `on_mb_pin_${handlerIndex}`;
+      } else if (hat.opcode === 'ev3_whenButtonPressed') {
+        dec = `@when_ev3_button_pressed(${mapMenuLiteral(readMenuOrExpr(hat, 'PORT', 'sensorPorts', '0'), EV3_ID_TO_SENSOR_PORT)})`;
+        fnName = `on_ev3_btn_${handlerIndex}`;
+      } else if (hat.opcode === 'ev3_whenDistanceLessThan') {
+        dec = `@when_ev3_distance_less_than(${readInput(hat, 'DISTANCE')})`;
+        fnName = `on_ev3_dist_${handlerIndex}`;
+      } else if (hat.opcode === 'ev3_whenBrightnessLessThan') {
+        dec = `@when_ev3_brightness_less_than(${readInput(hat, 'DISTANCE')})`;
+        fnName = `on_ev3_bright_${handlerIndex}`;
+      } else if (hat.opcode === 'boost_whenColor') {
+        dec = `@when_boost_color(${readMenuOrExpr(hat, 'COLOR', 'COLOR', 'any')})`;
+        fnName = `on_boost_color_${handlerIndex}`;
+      } else if (hat.opcode === 'boost_whenTilted') {
+        dec = `@when_boost_tilted(${readMenuOrExpr(hat, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any')})`;
+        fnName = `on_boost_tilt_${handlerIndex}`;
+      } else if (hat.opcode === 'gdxfor_whenGesture') {
+        dec = `@when_gdx_gesture(${readMenuOrExpr(hat, 'GESTURE', 'gestureOptions', 'shaken')})`;
+        fnName = `on_gdx_gest_${handlerIndex}`;
+      } else if (hat.opcode === 'gdxfor_whenForcePushedOrPulled') {
+        dec = `@when_gdx_force(${readMenuOrExpr(hat, 'PUSH_PULL', 'pushPullOptions', 'pushed')})`;
+        fnName = `on_gdx_force_${handlerIndex}`;
+      } else if (hat.opcode === 'gdxfor_whenTilted') {
+        dec = `@when_gdx_tilted(${readMenuOrExpr(hat, 'TILT', 'tiltAnyOptions', 'any')})`;
+        fnName = `on_gdx_tilt_${handlerIndex}`;
       } else {
         // Not a hat the DSL knows (unknown event hat or a loose block stack): keep it verbatim on recompile
         markUnknown(hat.opcode);
@@ -1184,6 +1346,11 @@
     else if (b.opcode.startsWith('translate_')) category = 'translate';
     else if (b.opcode.startsWith('videoSensing_')) category = 'videoSensing';
     else if (b.opcode.startsWith('makeymakey_')) category = 'makeymakey';
+    else if (b.opcode.startsWith('wedo2_')) category = 'wedo2';
+    else if (b.opcode.startsWith('microbit_') || b.opcode === 'matrix') category = 'microbit';
+    else if (b.opcode.startsWith('ev3_')) category = 'ev3';
+    else if (b.opcode.startsWith('boost_')) category = 'boost';
+    else if (b.opcode.startsWith('gdxfor_')) category = 'gdxfor';
     else if (b.opcode.startsWith('control_')) category = 'control';
     else if (b.opcode.startsWith('sensing_')) category = 'sensing';
     else if (b.opcode.startsWith('operator_')) category = 'operators';
@@ -1278,6 +1445,165 @@
         break;
       case 'makeymakey_whenCodePressed':
         label = tr('blk_when_makey_sequence', { sequence: readMenuOrExpr(b, 'SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT') });
+        break;
+      case 'wedo2_motorOnFor':
+        label = tr('blk_wedo_motor_on_for', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor'), secs: readInput(b, 'DURATION') });
+        break;
+      case 'wedo2_motorOn':
+        label = tr('blk_wedo_motor_on', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor') });
+        break;
+      case 'wedo2_motorOff':
+        label = tr('blk_wedo_motor_off', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor') });
+        break;
+      case 'wedo2_startMotorPower':
+        label = tr('blk_wedo_motor_power', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor'), power: readInput(b, 'POWER') });
+        break;
+      case 'wedo2_setMotorDirection':
+        label = tr('blk_wedo_motor_dir', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'motor'), dir: readMenuOrExpr(b, 'MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way') });
+        break;
+      case 'wedo2_setLightHue':
+        label = tr('blk_wedo_light', { hue: readInput(b, 'HUE') });
+        break;
+      case 'wedo2_whenDistance':
+        label = tr('blk_wedo_when_dist', { op: readMenuOrExpr(b, 'OP', 'OP', '<'), value: readInput(b, 'REFERENCE') });
+        break;
+      case 'wedo2_whenTilted':
+        label = tr('blk_wedo_when_tilted', { dir: readMenuOrExpr(b, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any') });
+        break;
+      case 'wedo2_getDistance':
+        label = tr('blk_wedo_dist');
+        break;
+      case 'wedo2_isTilted':
+        label = tr('blk_wedo_tilted', { dir: readMenuOrExpr(b, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any') });
+        break;
+      case 'wedo2_getTiltAngle':
+        label = tr('blk_wedo_tilt_angle', { dir: readMenuOrExpr(b, 'TILT_DIRECTION', 'TILT_DIRECTION', 'up') });
+        break;
+      case 'microbit_whenButtonPressed':
+        label = tr('blk_mb_when_btn', { btn: readMenuOrExpr(b, 'BTN', 'buttons', 'A') });
+        break;
+      case 'microbit_isButtonPressed':
+        label = tr('blk_mb_btn', { btn: readMenuOrExpr(b, 'BTN', 'buttons', 'A') });
+        break;
+      case 'microbit_whenGesture':
+        label = tr('blk_mb_when_gest', { gesture: readMenuOrExpr(b, 'GESTURE', 'gestures', 'moved') });
+        break;
+      case 'microbit_displaySymbol':
+        label = tr('blk_mb_display', { matrix: readMenuOrExpr(b, 'MATRIX', 'MATRIX', '0101011111111110111000100') });
+        break;
+      case 'microbit_displayText':
+        label = tr('blk_mb_display_text', { text: readInput(b, 'TEXT') });
+        break;
+      case 'microbit_displayClear':
+        label = tr('blk_mb_clear');
+        break;
+      case 'microbit_whenTilted':
+        label = tr('blk_mb_when_tilted', { dir: readMenuOrExpr(b, 'DIRECTION', 'tiltDirectionAny', 'any') });
+        break;
+      case 'microbit_isTilted':
+        label = tr('blk_mb_tilted', { dir: readMenuOrExpr(b, 'DIRECTION', 'tiltDirectionAny', 'any') });
+        break;
+      case 'microbit_getTiltAngle':
+        label = tr('blk_mb_tilt_angle', { dir: readMenuOrExpr(b, 'DIRECTION', 'tiltDirection', 'front') });
+        break;
+      case 'microbit_whenPinConnected':
+        label = tr('blk_mb_when_pin', { pin: readMenuOrExpr(b, 'PIN', 'touchPins', '0') });
+        break;
+      case 'ev3_motorTurnClockwise':
+        label = tr('blk_ev3_motor_cw', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT), secs: readInput(b, 'TIME') });
+        break;
+      case 'ev3_motorTurnCounterClockwise':
+        label = tr('blk_ev3_motor_ccw', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT), secs: readInput(b, 'TIME') });
+        break;
+      case 'ev3_motorSetPower':
+        label = tr('blk_ev3_motor_power', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT), power: readInput(b, 'POWER') });
+        break;
+      case 'ev3_getMotorPosition':
+        label = tr('blk_ev3_motor_pos', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'motorPorts', '0'), EV3_ID_TO_MOTOR_PORT) });
+        break;
+      case 'ev3_whenButtonPressed':
+        label = tr('blk_ev3_when_btn', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'sensorPorts', '0'), EV3_ID_TO_SENSOR_PORT) });
+        break;
+      case 'ev3_whenDistanceLessThan':
+        label = tr('blk_ev3_when_dist', { value: readInput(b, 'DISTANCE') });
+        break;
+      case 'ev3_whenBrightnessLessThan':
+        label = tr('blk_ev3_when_bright', { value: readInput(b, 'DISTANCE') });
+        break;
+      case 'ev3_buttonPressed':
+        label = tr('blk_ev3_btn', { port: mapMenuLiteral(readMenuOrExpr(b, 'PORT', 'sensorPorts', '0'), EV3_ID_TO_SENSOR_PORT) });
+        break;
+      case 'ev3_getDistance':
+        label = tr('blk_ev3_dist');
+        break;
+      case 'ev3_getBrightness':
+        label = tr('blk_ev3_bright');
+        break;
+      case 'ev3_beep':
+        label = tr('blk_ev3_beep', { note: readNumMenuOrExpr(b, 'NOTE', 'NOTE', 60), secs: readInput(b, 'TIME') });
+        break;
+      case 'boost_motorOnFor':
+        label = tr('blk_boost_motor_on_for', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A'), secs: readInput(b, 'DURATION') });
+        break;
+      case 'boost_motorOnForRotation':
+        label = tr('blk_boost_motor_rot', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A'), rot: readInput(b, 'ROTATION') });
+        break;
+      case 'boost_motorOn':
+        label = tr('blk_boost_motor_on', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A') });
+        break;
+      case 'boost_motorOff':
+        label = tr('blk_boost_motor_off', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A') });
+        break;
+      case 'boost_setMotorPower':
+        label = tr('blk_boost_motor_speed', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A'), power: readInput(b, 'POWER') });
+        break;
+      case 'boost_setMotorDirection':
+        label = tr('blk_boost_motor_dir', { motor: readMenuOrExpr(b, 'MOTOR_ID', 'MOTOR_ID', 'A'), dir: readMenuOrExpr(b, 'MOTOR_DIRECTION', 'MOTOR_DIRECTION', 'this way') });
+        break;
+      case 'boost_getMotorPosition':
+        label = tr('blk_boost_motor_pos', { motor: readMenuOrExpr(b, 'MOTOR_REPORTER_ID', 'MOTOR_REPORTER_ID', 'A') });
+        break;
+      case 'boost_whenColor':
+        label = tr('blk_boost_when_color', { color: readMenuOrExpr(b, 'COLOR', 'COLOR', 'any') });
+        break;
+      case 'boost_seeingColor':
+        label = tr('blk_boost_color', { color: readMenuOrExpr(b, 'COLOR', 'COLOR', 'any') });
+        break;
+      case 'boost_whenTilted':
+        label = tr('blk_boost_when_tilted', { dir: readMenuOrExpr(b, 'TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', 'any') });
+        break;
+      case 'boost_getTiltAngle':
+        label = tr('blk_boost_tilt_angle', { dir: readMenuOrExpr(b, 'TILT_DIRECTION', 'TILT_DIRECTION', 'up') });
+        break;
+      case 'boost_setLightHue':
+        label = tr('blk_boost_light', { hue: readInput(b, 'HUE') });
+        break;
+      case 'gdxfor_whenGesture':
+        label = tr('blk_gdx_when_gest', { gesture: readMenuOrExpr(b, 'GESTURE', 'gestureOptions', 'shaken') });
+        break;
+      case 'gdxfor_whenForcePushedOrPulled':
+        label = tr('blk_gdx_when_force', { op: readMenuOrExpr(b, 'PUSH_PULL', 'pushPullOptions', 'pushed') });
+        break;
+      case 'gdxfor_getForce':
+        label = tr('blk_gdx_force');
+        break;
+      case 'gdxfor_whenTilted':
+        label = tr('blk_gdx_when_tilted', { dir: readMenuOrExpr(b, 'TILT', 'tiltAnyOptions', 'any') });
+        break;
+      case 'gdxfor_isTilted':
+        label = tr('blk_gdx_tilted', { dir: readMenuOrExpr(b, 'TILT', 'tiltAnyOptions', 'any') });
+        break;
+      case 'gdxfor_getTilt':
+        label = tr('blk_gdx_tilt_angle', { dir: readMenuOrExpr(b, 'TILT', 'tiltOptions', 'front') });
+        break;
+      case 'gdxfor_isFreeFalling':
+        label = tr('blk_gdx_falling');
+        break;
+      case 'gdxfor_getSpinSpeed':
+        label = tr('blk_gdx_spin', { axis: readMenuOrExpr(b, 'DIRECTION', 'axisOptions', 'x') });
+        break;
+      case 'gdxfor_getAcceleration':
+        label = tr('blk_gdx_accel', { axis: readMenuOrExpr(b, 'DIRECTION', 'axisOptions', 'x') });
         break;
       case 'procedures_definition': {
         const protoId = b.inputs && b.inputs.custom_block ? b.inputs.custom_block[1] : null;

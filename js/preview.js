@@ -134,8 +134,103 @@
     'play_drum',
     'rest',
     'play_note',
-    'speak'
+    'speak',
+    'wedo_motor_on_for',
+    'ev3_motor_clockwise',
+    'ev3_motor_counter_clockwise',
+    'ev3_beep',
+    'boost_motor_on_for',
+    'boost_motor_on_for_rotation'
   ]);
+
+  const HARDWARE_BLE_PROFILES = Object.freeze({
+    wedo2: Object.freeze({
+      serviceUuid: '00001523-1212-efde-1523-785feabcd123',
+      ioServiceUuid: '00004f0e-1212-efde-1523-785feabcd123',
+      namePrefix: 'LPF2'
+    }),
+    microbit: Object.freeze({
+      serviceUuid: 0xf005,
+      txCharUuid: '5261da02-fa7e-42ab-850b-7c80220097cc',
+      rxCharUuid: '5261da01-fa7e-42ab-850b-7c80220097cc',
+      namePrefix: 'BBC micro:bit'
+    }),
+    ev3: Object.freeze({
+      serviceUuid: null,
+      namePrefix: 'EV3'
+    }),
+    boost: Object.freeze({
+      serviceUuid: '00001623-1212-efde-1623-785feabcd123',
+      charUuid: '00001624-1212-efde-1623-785feabcd123',
+      namePrefix: 'LEGO Move Hub'
+    }),
+    gdxfor: Object.freeze({
+      serviceUuid: 'd91714ef-28b9-4f91-ba16-f0d9a604f112',
+      commandCharUuid: 'f4bf14a6-c7d5-4b6d-8aa8-df1a7c83adcb',
+      responseCharUuid: 'b41e6675-a329-40e0-aa01-44d2f444babe',
+      namePrefix: 'GDX-FOR'
+    })
+  });
+
+  const HARDWARE_HAT_DECORATORS = new Set([
+    'when_wedo_distance',
+    'when_wedo_tilted',
+    'when_microbit_button_pressed',
+    'when_microbit_gesture',
+    'when_microbit_tilted',
+    'when_microbit_pin_connected',
+    'when_ev3_button_pressed',
+    'when_ev3_distance_less_than',
+    'when_ev3_brightness_less_than',
+    'when_boost_color',
+    'when_boost_tilted',
+    'when_gdx_gesture',
+    'when_gdx_force',
+    'when_gdx_tilted'
+  ]);
+
+  function createDefaultHardwareState() {
+    const st = Object.create(null);
+    st.wedo2 = {
+      distance: 0,
+      tiltX: 0,
+      tiltY: 0,
+      lightHue: 50,
+      motors: Object.assign(Object.create(null), { motor: { power: 100, dir: 'this way', on: false }, 'motor A': { power: 100, dir: 'this way', on: false }, 'motor B': { power: 100, dir: 'this way', on: false } })
+    };
+    st.microbit = {
+      buttons: Object.assign(Object.create(null), { A: false, B: false }),
+      pins: Object.assign(Object.create(null), { '0': false, '1': false, '2': false }),
+      gesture: '',
+      tiltX: 0,
+      tiltY: 0,
+      matrix: '0000000000000000000000000',
+      text: ''
+    };
+    st.ev3 = {
+      distance: 0,
+      brightness: 0,
+      buttons: Object.assign(Object.create(null), { '1': false, '2': false, '3': false, '4': false }),
+      motors: Object.assign(Object.create(null), { A: { power: 100, position: 0 }, B: { power: 100, position: 0 }, C: { power: 100, position: 0 }, D: { power: 100, position: 0 } })
+    };
+    st.boost = {
+      color: '',
+      tiltX: 0,
+      tiltY: 0,
+      lightHue: 50,
+      motors: Object.assign(Object.create(null), { A: { speed: 100, dir: 'this way', on: false, position: 0 }, B: { speed: 100, dir: 'this way', on: false, position: 0 }, C: { speed: 100, dir: 'this way', on: false, position: 0 }, D: { speed: 100, dir: 'this way', on: false, position: 0 } })
+    };
+    st.gdxfor = {
+      force: 0,
+      gesture: '',
+      falling: false,
+      tiltX: 0,
+      tiltY: 0,
+      spin: Object.assign(Object.create(null), { x: 0, y: 0, z: 0 }),
+      accel: Object.assign(Object.create(null), { x: 0, y: 0, z: 0 })
+    };
+    return st;
+  }
 
   function getCostumeMetrics(costumeObj, img) {
     const rawW = (img && (img.naturalWidth || img.width)) || 48;
@@ -312,6 +407,16 @@
     const h = Math.floor(Number(height) || 0);
     if (w < 3 || h < 3 || !prevRgba || !currRgba || prevRgba.length < w * h * 4 || currRgba.length < w * h * 4) {
       return { motion: 0, direction: 0 };
+    }
+    if (region) {
+      if (
+        (Number.isFinite(region.x1) && Math.ceil(region.x1) < 1) ||
+        (Number.isFinite(region.x0) && Math.floor(region.x0) > w - 2) ||
+        (Number.isFinite(region.y1) && Math.ceil(region.y1) < 1) ||
+        (Number.isFinite(region.y0) && Math.floor(region.y0) > h - 2)
+      ) {
+        return { motion: 0, direction: 0 };
+      }
     }
     const x0 = region && Number.isFinite(region.x0) ? Math.max(1, Math.min(w - 2, Math.floor(region.x0))) : 1;
     const x1 = region && Number.isFinite(region.x1) ? Math.max(1, Math.min(w - 2, Math.ceil(region.x1))) : w - 2;
@@ -521,6 +626,9 @@
       this._makeyKeyHistory = [];
       this._makeyLastKeyMs = 0;
       this._activeMakeyHandlers = new WeakMap();
+      this.hardwareState = createDefaultHardwareState();
+      this._bleConnections = new Map();
+      this._bleEpoch = 0;
       this.backdrops = ['space_bg', 'level_2', 'grid_bg'];
       this.backdropColors = {
         space_bg: '#0c1016',
@@ -1473,6 +1581,8 @@
       this._makeyKeyHistory = [];
       this._makeyLastKeyMs = 0;
       this._activeMakeyHandlers = new WeakMap();
+      this._disconnectAllHardware();
+      this.hardwareState = createDefaultHardwareState();
       this._cancelSpeech();
       this.musicTempo = 60;
       this.ttsVoice = 'ALTO';
@@ -1985,7 +2095,8 @@
               h.type === 'Handler' &&
               (h.decorator === 'when_greater_than' ||
                 h.decorator === 'when_touching' ||
-                h.decorator === 'when_video_motion_greater_than')
+                h.decorator === 'when_video_motion_greater_than' ||
+                HARDWARE_HAT_DECORATORS.has(h.decorator))
           )
       );
       if (!hasGt) return;
@@ -2023,10 +2134,20 @@
             if (h.decorator === 'when_video_motion_greater_than') {
               const threshold = h.decArgs && h.decArgs[0] ? toScratchNumber(this.evalExpr(h.decArgs[0], actor, {})) : 10;
               const curMotion = this._getVideoMotionForActor('motion', actor.isStage ? 'Stage' : 'this sprite', actor);
-              const isAbove = curMotion > threshold;
+              const isAbove = curMotion >= 0 && curMotion > threshold;
               const wasAbove = actorMap.get(h) || false;
               actorMap.set(h, isAbove);
               if (isAbove && !wasAbove) {
+                const scriptCtx = this._createScriptCtx(actor, myRunId);
+                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
+              }
+              continue;
+            }
+            if (HARDWARE_HAT_DECORATORS.has(h.decorator)) {
+              const condNow = this._evalHardwareHat(h, actor);
+              const wasCond = actorMap.get(h) || false;
+              actorMap.set(h, condNow);
+              if (condNow && !wasCond) {
                 const scriptCtx = this._createScriptCtx(actor, myRunId);
                 this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
               }
@@ -2207,16 +2328,14 @@
       }
       const myRunId = this.runId;
       const makeyToken = normalizeMakeyRuntimeKey(key);
-      if (makeyToken) {
-        const now = Date.now();
-        if (now - (this._makeyLastKeyMs || 0) > 3000) {
-          this._makeyKeyHistory = [];
-        }
-        this._makeyLastKeyMs = now;
-        this._makeyKeyHistory.push(makeyToken);
-        if (this._makeyKeyHistory.length > 16) {
-          this._makeyKeyHistory.shift();
-        }
+      const now = Date.now();
+      if (now - (this._makeyLastKeyMs || 0) > 3000) {
+        this._makeyKeyHistory = [];
+      }
+      this._makeyLastKeyMs = now;
+      this._makeyKeyHistory.push(makeyToken || String(key === undefined || key === null ? '' : key).toLowerCase());
+      if (this._makeyKeyHistory.length > 16) {
+        this._makeyKeyHistory.shift();
       }
       for (const actor of [...this.actors]) {
         if (actor._deleted) continue;
@@ -2225,7 +2344,8 @@
           for (const h of actor.ast || []) {
             if (h.type !== 'Handler') continue;
             if (h.decorator === 'when_makey_key_pressed') {
-              const targetKey = h.decArgs && h.decArgs[0] ? normalizeMakeyRuntimeKey(h.decArgs[0].value) : null;
+              const rawTarget = h.decArgs && h.decArgs[0] ? this.evalExpr(h.decArgs[0], actor, {}) : 'SPACE';
+              const targetKey = normalizeMakeyRuntimeKey(rawTarget);
               if (targetKey && targetKey === makeyToken) {
                 let makeyMap = this._activeMakeyHandlers.get(actor);
                 if (!makeyMap) {
@@ -2241,15 +2361,157 @@
                 });
               }
             } else if (h.decorator === 'when_makey_sequence_pressed') {
-              const seq = h.decArgs && h.decArgs[0] ? String(h.decArgs[0].value || '') : '';
+              const seq = h.decArgs && h.decArgs[0] ? String(this.evalExpr(h.decArgs[0], actor, {}) || '') : '';
               if (seq && matchMakeySequence(this._makeyKeyHistory, seq)) {
+                let makeyMap = this._activeMakeyHandlers.get(actor);
+                if (!makeyMap) {
+                  makeyMap = new Map();
+                  this._activeMakeyHandlers.set(actor, makeyMap);
+                }
+                const prevCtx = makeyMap.get(h);
+                if (prevCtx && !prevCtx.isStopped()) continue;
                 const scriptCtx = this._createScriptCtx(actor, myRunId);
-                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
+                makeyMap.set(h, scriptCtx);
+                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx).finally(() => {
+                  if (makeyMap.get(h) === scriptCtx) makeyMap.delete(h);
+                });
               }
             }
           }
         }
       }
+    }
+
+    // --- Robotics & Hardware Extensions (Wave E): Lazy Web Bluetooth Bridge + Safe Offline Defaults ---
+    async connectHardware(extId) {
+      const profile = HARDWARE_BLE_PROFILES[extId];
+      if (!profile || !profile.serviceUuid) return null;
+      if (this._bleConnections && this._bleConnections.has(extId)) {
+        const existing = this._bleConnections.get(extId);
+        if (existing && existing.device && existing.device.gatt && existing.device.gatt.connected) {
+          return existing;
+        }
+      }
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (!nav || !nav.bluetooth || typeof nav.bluetooth.requestDevice !== 'function') return null;
+      const epoch = ++this._bleEpoch;
+      try {
+        const device = await nav.bluetooth.requestDevice({
+          filters: [{ services: [profile.serviceUuid] }],
+          optionalServices: profile.ioServiceUuid ? [profile.ioServiceUuid] : []
+        });
+        if (!device || !device.gatt || typeof device.gatt.connect !== 'function') return null;
+        const server = await device.gatt.connect();
+        if (epoch !== this._bleEpoch) {
+          try { if (device.gatt.connected && typeof device.gatt.disconnect === 'function') device.gatt.disconnect(); } catch (_) {}
+          return null;
+        }
+        const conn = { extId, device, server, connected: true };
+        if (!this._bleConnections) this._bleConnections = new Map();
+        this._bleConnections.set(extId, conn);
+        return conn;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    _disconnectAllHardware() {
+      this._bleEpoch = (this._bleEpoch || 0) + 1;
+      if (!this._bleConnections) return;
+      for (const conn of Array.from(this._bleConnections.values())) {
+        try {
+          if (conn && conn.device && conn.device.gatt && typeof conn.device.gatt.disconnect === 'function') {
+            conn.device.gatt.disconnect();
+          }
+        } catch (_) {}
+        if (conn) conn.connected = false;
+      }
+      this._bleConnections.clear();
+    }
+
+    _hwTiltAngle(tiltX, tiltY, dir, upLabel = 'up', downLabel = 'down') {
+      const d = String(dir || upLabel).toLowerCase();
+      const x = toScratchNumber(tiltX);
+      const y = toScratchNumber(tiltY);
+      if (d === upLabel) return y;
+      if (d === downLabel) return -y;
+      if (d === 'right') return x;
+      if (d === 'left') return -x;
+      return 0;
+    }
+
+    _hwIsTilted(tiltX, tiltY, dir, upLabel = 'up', downLabel = 'down', threshold = 15) {
+      const d = String(dir || 'any').toLowerCase();
+      const x = toScratchNumber(tiltX);
+      const y = toScratchNumber(tiltY);
+      if (d === 'any') return Math.abs(x) >= threshold || Math.abs(y) >= threshold;
+      return this._hwTiltAngle(x, y, d, upLabel, downLabel) >= threshold;
+    }
+
+    _evalHardwareHat(h, actor) {
+      const hw = this.hardwareState || (this.hardwareState = createDefaultHardwareState());
+      const arg0 = h.decArgs && h.decArgs[0] ? this.evalExpr(h.decArgs[0], actor, {}) : undefined;
+      const arg1 = h.decArgs && h.decArgs[1] ? this.evalExpr(h.decArgs[1], actor, {}) : undefined;
+      switch (h.decorator) {
+        case 'when_wedo_distance': {
+          const op = String(arg0 || '<').trim();
+          const ref = toScratchNumber(arg1 !== undefined ? arg1 : 50);
+          const dist = toScratchNumber(hw.wedo2.distance);
+          return op === '>' ? dist > ref : dist < ref;
+        }
+        case 'when_wedo_tilted':
+          return this._hwIsTilted(hw.wedo2.tiltX, hw.wedo2.tiltY, arg0 || 'any', 'up', 'down');
+        case 'when_microbit_button_pressed': {
+          const btn = String(arg0 || 'A').trim();
+          if (btn.toLowerCase() === 'any') return Boolean(hw.microbit.buttons.A || hw.microbit.buttons.B);
+          return Boolean(hw.microbit.buttons[btn.toUpperCase()]);
+        }
+        case 'when_microbit_gesture':
+          return String(hw.microbit.gesture || '').toLowerCase() === String(arg0 || 'moved').trim().toLowerCase();
+        case 'when_microbit_tilted':
+          return this._hwIsTilted(hw.microbit.tiltX, hw.microbit.tiltY, arg0 || 'any', 'front', 'back');
+        case 'when_microbit_pin_connected':
+          return Boolean(hw.microbit.pins[String(arg0 !== undefined ? arg0 : '0').trim()]);
+        case 'when_ev3_button_pressed':
+          return Boolean(hw.ev3.buttons[String(arg0 !== undefined ? arg0 : '1').trim()]);
+        case 'when_ev3_distance_less_than':
+          return toScratchNumber(hw.ev3.distance) < toScratchNumber(arg0 !== undefined ? arg0 : 5);
+        case 'when_ev3_brightness_less_than':
+          return toScratchNumber(hw.ev3.brightness) < toScratchNumber(arg0 !== undefined ? arg0 : 50);
+        case 'when_boost_color': {
+          const target = String(arg0 || 'any').trim().toLowerCase();
+          const seen = String(hw.boost.color || '').trim().toLowerCase();
+          if (!seen) return false;
+          return target === 'any' ? true : seen === target;
+        }
+        case 'when_boost_tilted':
+          return this._hwIsTilted(hw.boost.tiltX, hw.boost.tiltY, arg0 || 'any', 'up', 'down');
+        case 'when_gdx_gesture':
+          return String(hw.gdxfor.gesture || '').toLowerCase() === String(arg0 || 'shaken').trim().toLowerCase();
+        case 'when_gdx_force': {
+          const mode = String(arg0 || 'pushed').trim().toLowerCase();
+          const f = toScratchNumber(hw.gdxfor.force);
+          return mode === 'pulled' ? f < -2 : f > 2;
+        }
+        case 'when_gdx_tilted':
+          return this._hwIsTilted(hw.gdxfor.tiltX, hw.gdxfor.tiltY, arg0 || 'any', 'front', 'back');
+      }
+      return false;
+    }
+
+    _hwApplyWedoMotors(motorId, fn) {
+      const hw = this.hardwareState || (this.hardwareState = createDefaultHardwareState());
+      const id = String(motorId || 'motor').trim();
+      const targets = /^all motors$/i.test(id) ? ['motor', 'motor A', 'motor B'] : [hw.wedo2.motors[id] ? id : 'motor'];
+      for (const k of targets) fn(hw.wedo2.motors[k]);
+    }
+
+    _hwApplyBoostMotors(motorId, fn) {
+      const hw = this.hardwareState || (this.hardwareState = createDefaultHardwareState());
+      const id = String(motorId || 'A').trim();
+      const up = id.toUpperCase();
+      const targets = up === 'ALL' ? ['A', 'B', 'C', 'D'] : up === 'AB' ? ['A', 'B'] : [hw.boost.motors[up] ? up : 'A'];
+      for (const k of targets) fn(hw.boost.motors[k]);
     }
 
     triggerBackdrop(bgName) {
@@ -2681,6 +2943,49 @@
             case 'timer': return Number(((Date.now() - this.startTime) / 1000).toFixed(2));
             case 'loudness': return this._getMicLoudness();
             case 'video_on': return this._getVideoMotionForActor(evalArg(0), evalArg(1), actor);
+            case 'wedo_distance': return toScratchNumber(this.hardwareState.wedo2.distance);
+            case 'wedo_tilted': return this._hwIsTilted(this.hardwareState.wedo2.tiltX, this.hardwareState.wedo2.tiltY, evalArg(0), 'up', 'down');
+            case 'wedo_tilt_angle': return this._hwTiltAngle(this.hardwareState.wedo2.tiltX, this.hardwareState.wedo2.tiltY, evalArg(0), 'up', 'down');
+            case 'microbit_button_pressed': {
+              const btn = String(evalArg(0) || 'A').trim();
+              if (btn.toLowerCase() === 'any') return Boolean(this.hardwareState.microbit.buttons.A || this.hardwareState.microbit.buttons.B);
+              return Boolean(this.hardwareState.microbit.buttons[btn.toUpperCase()]);
+            }
+            case 'microbit_tilted': return this._hwIsTilted(this.hardwareState.microbit.tiltX, this.hardwareState.microbit.tiltY, evalArg(0), 'front', 'back');
+            case 'microbit_tilt_angle': return this._hwTiltAngle(this.hardwareState.microbit.tiltX, this.hardwareState.microbit.tiltY, evalArg(0), 'front', 'back');
+            case 'ev3_motor_position': {
+              const p = String(evalArg(0) || 'A').trim().toUpperCase();
+              return this.hardwareState.ev3.motors[p] ? toScratchNumber(this.hardwareState.ev3.motors[p].position) : 0;
+            }
+            case 'ev3_button_pressed': {
+              const p = String(evalArg(0) || '1').trim();
+              return Boolean(this.hardwareState.ev3.buttons[p]);
+            }
+            case 'ev3_distance': return toScratchNumber(this.hardwareState.ev3.distance);
+            case 'ev3_brightness': return toScratchNumber(this.hardwareState.ev3.brightness);
+            case 'boost_motor_position': {
+              const m = String(evalArg(0) || 'A').trim().toUpperCase();
+              return this.hardwareState.boost.motors[m] ? toScratchNumber(this.hardwareState.boost.motors[m].position) : 0;
+            }
+            case 'boost_seeing_color': {
+              const target = String(evalArg(0) || 'any').trim().toLowerCase();
+              const seen = String(this.hardwareState.boost.color || '').trim().toLowerCase();
+              if (!seen) return false;
+              return target === 'any' ? true : seen === target;
+            }
+            case 'boost_tilt_angle': return this._hwTiltAngle(this.hardwareState.boost.tiltX, this.hardwareState.boost.tiltY, evalArg(0), 'up', 'down');
+            case 'gdx_force': return toScratchNumber(this.hardwareState.gdxfor.force);
+            case 'gdx_tilted': return this._hwIsTilted(this.hardwareState.gdxfor.tiltX, this.hardwareState.gdxfor.tiltY, evalArg(0), 'front', 'back');
+            case 'gdx_tilt_angle': return this._hwTiltAngle(this.hardwareState.gdxfor.tiltX, this.hardwareState.gdxfor.tiltY, evalArg(0), 'front', 'back');
+            case 'gdx_falling': return Boolean(this.hardwareState.gdxfor.falling);
+            case 'gdx_spin_speed': {
+              const axis = String(evalArg(0) || 'x').trim().toLowerCase();
+              return Object.prototype.hasOwnProperty.call(this.hardwareState.gdxfor.spin, axis) ? toScratchNumber(this.hardwareState.gdxfor.spin[axis]) : 0;
+            }
+            case 'gdx_acceleration': {
+              const axis = String(evalArg(0) || 'x').trim().toLowerCase();
+              return Object.prototype.hasOwnProperty.call(this.hardwareState.gdxfor.accel, axis) ? toScratchNumber(this.hardwareState.gdxfor.accel[axis]) : 0;
+            }
             case 'tempo': return this.musicTempo;
             case 'language': return 'en';
             case 'translate': return String(evalArg(0));
@@ -3552,6 +3857,65 @@
         case 'set_video_transparency':
           this._setVideoTransparency(arg(0));
           return undefined;
+        case 'wedo_motor_on':
+          this._hwApplyWedoMotors(arg(0), (m) => { m.on = true; });
+          return undefined;
+        case 'wedo_motor_off':
+          this._hwApplyWedoMotors(arg(0), (m) => { m.on = false; });
+          return undefined;
+        case 'wedo_set_motor_power': {
+          const p = Math.max(0, Math.min(100, toScratchNumber(arg(1))));
+          this._hwApplyWedoMotors(arg(0), (m) => { m.power = p; });
+          return undefined;
+        }
+        case 'wedo_set_motor_direction': {
+          const d = String(arg(1) || 'this way').trim().toLowerCase();
+          this._hwApplyWedoMotors(arg(0), (m) => {
+            m.dir = d === 'reverse' ? (m.dir === 'this way' ? 'that way' : 'this way') : d;
+          });
+          return undefined;
+        }
+        case 'wedo_set_light_color':
+          this.hardwareState.wedo2.lightHue = ((toScratchNumber(arg(0)) % 100) + 100) % 100;
+          return undefined;
+        case 'microbit_display':
+          this.hardwareState.microbit.matrix = String(arg(0) || '0000000000000000000000000');
+          return undefined;
+        case 'microbit_display_text':
+          this.hardwareState.microbit.text = String(arg(0) === undefined ? '' : arg(0));
+          return undefined;
+        case 'microbit_clear_display':
+          this.hardwareState.microbit.matrix = '0000000000000000000000000';
+          this.hardwareState.microbit.text = '';
+          return undefined;
+        case 'ev3_set_motor_power': {
+          const port = String(arg(0) || 'A').trim().toUpperCase();
+          if (this.hardwareState.ev3.motors[port]) {
+            this.hardwareState.ev3.motors[port].power = Math.max(-100, Math.min(100, toScratchNumber(arg(1))));
+          }
+          return undefined;
+        }
+        case 'boost_motor_on':
+          this._hwApplyBoostMotors(arg(0), (m) => { m.on = true; });
+          return undefined;
+        case 'boost_motor_off':
+          this._hwApplyBoostMotors(arg(0), (m) => { m.on = false; });
+          return undefined;
+        case 'boost_set_motor_speed': {
+          const s = Math.max(-100, Math.min(100, toScratchNumber(arg(1))));
+          this._hwApplyBoostMotors(arg(0), (m) => { m.speed = s; });
+          return undefined;
+        }
+        case 'boost_set_motor_direction': {
+          const d = String(arg(1) || 'this way').trim().toLowerCase();
+          this._hwApplyBoostMotors(arg(0), (m) => {
+            m.dir = d === 'reverse' ? (m.dir === 'this way' ? 'that way' : 'this way') : d;
+          });
+          return undefined;
+        }
+        case 'boost_set_light_color':
+          this.hardwareState.boost.lightHue = ((toScratchNumber(arg(0)) % 100) + 100) % 100;
+          return undefined;
         case 'set_volume':
           actor.volume = Math.max(0, Math.min(100, toScratchNumber(arg(0))));
           return undefined;
@@ -3720,6 +4084,7 @@
           this._stopVideo();
           this._videoState = 'off';
           this._videoExplicitlyOff = false;
+          this._disconnectAllHardware();
           this._cancelSpeech();
           this._clearGreaterThanWatcher();
           if (this.pendingAskResolver) {
@@ -3842,6 +4207,58 @@
           await this._speak(arg(0), scriptCtx);
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
           break;
+        case 'wedo_motor_on_for': {
+          const motorId = arg(0);
+          const ms = Math.max(0, toScratchNumber(arg(1)) * 1000);
+          this._hwApplyWedoMotors(motorId, (m) => { m.on = true; });
+          const ok = await this._sleepCancellable(ms, scriptCtx);
+          this._hwApplyWedoMotors(motorId, (m) => { m.on = false; });
+          if (!ok) return 'RETURN_SCRIPT';
+          break;
+        }
+        case 'ev3_motor_clockwise':
+        case 'ev3_motor_counter_clockwise': {
+          const port = String(arg(0) || 'A').trim().toUpperCase();
+          const secs = Math.max(0, toScratchNumber(arg(1)));
+          const ok = await this._sleepCancellable(secs * 1000, scriptCtx);
+          if (!ok) return 'RETURN_SCRIPT';
+          if (this.hardwareState.ev3.motors[port]) {
+            const sign = stmt.name === 'ev3_motor_clockwise' ? 1 : -1;
+            this.hardwareState.ev3.motors[port].position += Math.round(sign * secs * 360 * (this.hardwareState.ev3.motors[port].power / 100));
+          }
+          break;
+        }
+        case 'ev3_beep': {
+          const note = arg(0);
+          const secs = Math.max(0, toScratchNumber(arg(1)));
+          this._playNoteSynth(note, secs, actor);
+          const ok = await this._sleepCancellable(secs * 1000, scriptCtx);
+          if (!ok) return 'RETURN_SCRIPT';
+          break;
+        }
+        case 'boost_motor_on_for': {
+          const motorId = arg(0);
+          const ms = Math.max(0, toScratchNumber(arg(1)) * 1000);
+          this._hwApplyBoostMotors(motorId, (m) => { m.on = true; });
+          const ok = await this._sleepCancellable(ms, scriptCtx);
+          this._hwApplyBoostMotors(motorId, (m) => { m.on = false; });
+          if (!ok) return 'RETURN_SCRIPT';
+          break;
+        }
+        case 'boost_motor_on_for_rotation': {
+          const motorId = arg(0);
+          const rot = toScratchNumber(arg(1));
+          const ms = Math.max(0, Math.abs(rot) * 500);
+          this._hwApplyBoostMotors(motorId, (m) => { m.on = true; });
+          const ok = await this._sleepCancellable(ms, scriptCtx);
+          this._hwApplyBoostMotors(motorId, (m) => {
+            m.on = false;
+            const sign = m.dir === 'that way' ? -1 : 1;
+            m.position += Math.round(sign * rot * 360);
+          });
+          if (!ok) return 'RETURN_SCRIPT';
+          break;
+        }
         case 'wait': {
           const ok = await this._sleepCancellable(Math.max(0, toScratchNumber(arg(0)) * 1000), scriptCtx);
           if (!ok) return 'RETURN_SCRIPT';
@@ -3898,6 +4315,8 @@
   StagePreview.computeVideoMotion = computeVideoMotion;
   StagePreview.normalizeMakeyRuntimeKey = normalizeMakeyRuntimeKey;
   StagePreview.matchMakeySequence = matchMakeySequence;
+  StagePreview.HARDWARE_BLE_PROFILES = HARDWARE_BLE_PROFILES;
+  StagePreview.createDefaultHardwareState = createDefaultHardwareState;
   StagePreview.layoutMonitors = layoutMonitors;
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -3918,6 +4337,8 @@
       computeVideoMotion,
       normalizeMakeyRuntimeKey,
       matchMakeySequence,
+      HARDWARE_BLE_PROFILES,
+      createDefaultHardwareState,
       layoutMonitors
     };
   } else {

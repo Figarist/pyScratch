@@ -53,7 +53,7 @@ The compiler rejects values Scratch would silently ignore, with a `CompileError`
 - Calling a custom block with the wrong number of arguments is a `CompileError`.
 
 ### Imported Projects: Scripts the DSL Cannot Express
-When an imported `.sb3` contains top-level scripts with opcodes the decompiler does not know (unknown hats, hardware extension blocks such as `wedo2_*`, `microbit_*`, or `ev3_*`, loose block stacks, …), `decompileTarget` does not render them; it prints a `# [kept unchanged] …` comment instead (`# [збережено без змін] …` on the Ukrainian page, `# [сохранено без изменений] …` on the Russian one). On every recompile `compileToScratch` keeps those scripts verbatim: their blocks are merged back into `target.blocks` (ids that collide with generated ids are renamed to `raw_<id>`, with `parent`/`next`/inputs/comment links rewritten), their variables/lists/broadcasts are protected from orphan cleanup, and custom blocks defined inside such scripts remain callable from DSL code. They cannot be edited or deleted from the code editor. Comments attached to regenerated blocks are dropped (workspace comments and comments on preserved scripts are kept), and monitors of variables/lists removed by the cleanup are removed from `project.monitors`.
+When an imported `.sb3` contains top-level scripts with opcodes the decompiler does not know (unknown hats, third-party custom mod opcodes such as `unknownExt_*`, loose block stacks, …), `decompileTarget` does not render them; it prints a `# [kept unchanged] …` comment instead (`# [збережено без змін] …` on the Ukrainian page, `# [сохранено без изменений] …` on the Russian one). On every recompile `compileToScratch` keeps those scripts verbatim: their blocks are merged back into `target.blocks` (ids that collide with generated ids are renamed to `raw_<id>`, with `parent`/`next`/inputs/comment links rewritten), their variables/lists/broadcasts are protected from orphan cleanup, and custom blocks defined inside such scripts remain callable from DSL code. They cannot be edited or deleted from the code editor. Comments attached to regenerated blocks are dropped (workspace comments and comments on preserved scripts are kept), and monitors of variables/lists removed by the cleanup are removed from `project.monitors`.
 
 ---
 
@@ -569,7 +569,19 @@ def secret_combo():
 
 ---
 
-## 15. Browser IDE URL Query Parameters
+## 15. Robotics & Hardware Extensions (`wedo2_*`, `microbit_*`, `ev3_*`, `boost_*`, `gdxfor_*`)
+
+All 5 official Scratch 3.0 hardware extensions (53 blocks total) are supported with automatic `projectJson.extensions` registration/cleanup, strict compile-time whitelists, 5-locale `formatBlock` labels, and a lazy Web Bluetooth GATT bridge (`connectHardware(extId)` / `_disconnectAllHardware()` on `reset()` and `stop("all")`) in `StagePreview`. When `navigator.bluetooth` is unavailable or no device is paired, sensors return Scratch-compatible offline defaults (`0` / `false`) and commands execute without throwing.
+
+- **LEGO WeDo 2.0 (`wedo2_*`, 11 blocks):** `wedo_motor_on_for(motor, secs)`, `wedo_motor_on(motor)`, `wedo_motor_off(motor)`, `wedo_set_motor_power(motor, power)`, `wedo_set_motor_direction(motor, dir)`, `wedo_set_light_color(hue)`, `@when_wedo_distance(op, val)`, `@when_wedo_tilted(dir)`, `wedo_distance()`, `wedo_tilted(dir)`, `wedo_tilt_angle(dir)`.
+- **micro:bit (`microbit_*`, 10 blocks):** `@when_microbit_button_pressed(btn)`, `microbit_button_pressed(btn)`, `@when_microbit_gesture(gest)`, `microbit_display(matrix25)`, `microbit_display_text(text)`, `microbit_clear_display()`, `@when_microbit_tilted(dir)`, `microbit_tilted(dir)`, `microbit_tilt_angle(dir)`, `@when_microbit_pin_connected(pin)`.
+- **LEGO MINDSTORMS EV3 (`ev3_*`, 11 blocks):** `ev3_motor_clockwise(port, secs)`, `ev3_motor_counter_clockwise(port, secs)`, `ev3_set_motor_power(port, power)`, `ev3_motor_position(port)`, `@when_ev3_button_pressed(port)`, `@when_ev3_distance_less_than(val)`, `@when_ev3_brightness_less_than(val)`, `ev3_button_pressed(port)`, `ev3_distance()`, `ev3_brightness()`, `ev3_beep(note, secs)` (ports `A..D` ↔ `0..3`, sensor ports `1..4` ↔ `0..3`).
+- **LEGO BOOST (`boost_*`, 12 blocks):** `boost_motor_on_for(motor, secs)`, `boost_motor_on_for_rotation(motor, rot)`, `boost_motor_on(motor)`, `boost_motor_off(motor)`, `boost_set_motor_speed(motor, speed)`, `boost_set_motor_direction(motor, dir)`, `boost_motor_position(motor)`, `@when_boost_color(color)`, `boost_seeing_color(color)`, `@when_boost_tilted(dir)`, `boost_tilt_angle(dir)`, `boost_set_light_color(hue)`.
+- **Go Direct Force & Acceleration (`gdxfor_*`, 9 blocks):** `@when_gdx_gesture(gest)`, `@when_gdx_force(state)`, `gdx_force()`, `@when_gdx_tilted(dir)`, `gdx_tilted(dir)`, `gdx_tilt_angle(dir)`, `gdx_falling()`, `gdx_spin_speed(axis)`, `gdx_acceleration(axis)`.
+
+---
+
+## 16. Browser IDE URL Query Parameters
 
 The web application ([`index.html`](../index.html) / [`js/app.js`](../js/app.js)) parses `window.location.search` on startup to support iframe embeds, lesson deep-links, and shareable programs:
 

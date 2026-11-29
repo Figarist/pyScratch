@@ -5,6 +5,28 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.9.0] - 2026-11-29
+
+### Added
+- **Wave E — Robotics & Hardware Extensions (5 official Scratch 3.0 extensions, 53 blocks across `compiler.js`, `decompiler.js`, `messages.js`, `preview.js`, IDE & 5 locales)**:
+  - **LEGO WeDo 2.0 (`wedo2_*`, 11 blocks)**: `wedo_motor_on_for`, `wedo_motor_on`, `wedo_motor_off`, `wedo_set_motor_power`, `wedo_set_motor_direction`, `wedo_set_light_color`, `@when_wedo_distance`, `@when_wedo_tilted`, `wedo_distance`, `wedo_tilted`, `wedo_tilt_angle`.
+  - **micro:bit (`microbit_*`, 10 blocks)**: `@when_microbit_button_pressed`, `microbit_button_pressed`, `@when_microbit_gesture`, `microbit_display` (with 25-bit 5×5 matrix validation), `microbit_display_text`, `microbit_clear_display`, `@when_microbit_tilted`, `microbit_tilted`, `microbit_tilt_angle`, `@when_microbit_pin_connected`.
+  - **LEGO MINDSTORMS EV3 (`ev3_*`, 11 blocks)**: `ev3_motor_clockwise`, `ev3_motor_counter_clockwise`, `ev3_set_motor_power`, `ev3_motor_position`, `@when_ev3_button_pressed`, `@when_ev3_distance_less_than`, `@when_ev3_brightness_less_than`, `ev3_button_pressed`, `ev3_distance`, `ev3_brightness`, `ev3_beep` (with Scratch 3.0 port mappings `A..D` ↔ `0..3` and `1..4` ↔ `0..3`).
+  - **LEGO BOOST (`boost_*`, 12 blocks)**: `boost_motor_on_for`, `boost_motor_on_for_rotation`, `boost_motor_on`, `boost_motor_off`, `boost_set_motor_speed`, `boost_set_motor_direction`, `boost_motor_position`, `@when_boost_color`, `boost_seeing_color`, `@when_boost_tilted`, `boost_tilt_angle`, `boost_set_light_color`.
+  - **Go Direct Force & Acceleration (`gdxfor_*`, 9 blocks)**: `@when_gdx_gesture`, `@when_gdx_force`, `gdx_force`, `@when_gdx_tilted`, `gdx_tilted`, `gdx_tilt_angle`, `gdx_falling`, `gdx_spin_speed`, `gdx_acceleration`.
+- **Lazy Web Bluetooth Bridge & Offline Simulation (`js/preview.js`)**:
+  - Added `HARDWARE_BLE_PROFILES`, `createDefaultHardwareState()`, `connectHardware(extId)`, and `_disconnectAllHardware()` (wired into `reset()` and `stop("all")`). Zero overhead when hardware blocks are unused; safe offline/headless defaults (`0` / `false`) without throwing when `navigator.bluetooth` is absent.
+- **IDE Palette, API Reference, 5-Locale i18n & 4-Way Version Sync (`style.css`, `js/i18n.js`, `js/layout.js`, `js/app.js`, `js/sb3Bridge.js`, `package.json`, 5 HTML files)**:
+  - Added 5 hardware categories, 53 palette chips with 5-locale tooltips (`PALETTE_TIPS: 194×5`), 76 localized core messages (`MESSAGES: 330×5`), API Reference rows (`doc_59`–`doc_63`), updated Honest Limits & `#roadmap` across all 5 HTML pages, and synced all 4 version points + `?v=1.9.0`.
+- **Tests (`test/test_roundtrip.js`)**:
+  - Updated Suite 13 raw-script preservation examples to `unknownExt_*`, added Suite 20.6 regressions for `v1.8.0` audit fixes, and added Suite 21 covering all 53 Wave E blocks across all 4 layers, 5-locale `formatBlock`, offline defaults, simulated `hardwareState` edge-triggered hats, and mocked Web Bluetooth GATT disconnect on `reset()` / `stop("all")`.
+
+### Fixed
+- **Wave D (`v1.8.0`) Audit Fixes (`js/preview.js`)**:
+  - Guarded `@when_video_motion_greater_than` with `curMotion >= 0` so negative thresholds never fire when the webcam is off (`-1`).
+  - Hardened Makey Makey runtime (`triggerKey`): non-Makey keys now break in-progress sequences, `@when_makey_key_pressed` evaluates dynamic expressions via `evalExpr`, and `@when_makey_sequence_pressed` now uses `_activeMakeyHandlers` re-entry protection.
+  - Fixed `computeVideoMotion` to return `{ motion: 0, direction: 0 }` when a sprite's bounding region is completely outside the stage instead of clamping onto edge columns.
+
 ## [1.8.0] - 2026-11-29
 
 ### Added

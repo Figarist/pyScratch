@@ -73,6 +73,16 @@
   --sc-videoSensing-border: #0B8E69;
   --sc-makeymakey: #0FBD8C;
   --sc-makeymakey-border: #0B8E69;
+  --sc-wedo2: #0FBD8C;
+  --sc-wedo2-border: #0B8E69;
+  --sc-microbit: #0EA587;
+  --sc-microbit-border: #0A7C66;
+  --sc-ev3: #0D9488;
+  --sc-ev3-border: #0A7168;
+  --sc-boost: #10B981;
+  --sc-boost-border: #0C8B61;
+  --sc-gdxfor: #059669;
+  --sc-gdxfor-border: #04724F;
 
   /* Radii & Shadows */
   --sc-radius-sm: 4px;               /* 0.25rem */
@@ -624,6 +634,11 @@ button.danger:hover {
 [data-category="translate"], [data-group="translate"] { --cat: var(--sc-translate); --cat-border: var(--sc-translate-border); }
 [data-category="videoSensing"], [data-group="videoSensing"] { --cat: var(--sc-videoSensing); --cat-border: var(--sc-videoSensing-border); }
 [data-category="makeymakey"], [data-group="makeymakey"] { --cat: var(--sc-makeymakey); --cat-border: var(--sc-makeymakey-border); }
+[data-category="wedo2"], [data-group="wedo2"] { --cat: var(--sc-wedo2); --cat-border: var(--sc-wedo2-border); }
+[data-category="microbit"], [data-group="microbit"] { --cat: var(--sc-microbit); --cat-border: var(--sc-microbit-border); }
+[data-category="ev3"], [data-group="ev3"] { --cat: var(--sc-ev3); --cat-border: var(--sc-ev3-border); }
+[data-category="boost"], [data-group="boost"] { --cat: var(--sc-boost); --cat-border: var(--sc-boost-border); }
+[data-category="gdxfor"], [data-group="gdxfor"] { --cat: var(--sc-gdxfor); --cat-border: var(--sc-gdxfor-border); }
 
 /* Palette flyout (insertable snippets, styled as Scratch blocks) */
 .flyout {
@@ -1548,6 +1563,11 @@ body.stage-fullscreen [data-stage-size] {
 .scratch-block.translate { background: var(--sc-translate); border-color: var(--sc-translate-border); color: #FFFFFF; }
 .scratch-block.videoSensing { background: var(--sc-videoSensing); border-color: var(--sc-videoSensing-border); color: #FFFFFF; }
 .scratch-block.makeymakey { background: var(--sc-makeymakey); border-color: var(--sc-makeymakey-border); color: #FFFFFF; }
+.scratch-block.wedo2 { background: var(--sc-wedo2); border-color: var(--sc-wedo2-border); color: #FFFFFF; }
+.scratch-block.microbit { background: var(--sc-microbit); border-color: var(--sc-microbit-border); color: #FFFFFF; }
+.scratch-block.ev3 { background: var(--sc-ev3); border-color: var(--sc-ev3-border); color: #FFFFFF; }
+.scratch-block.boost { background: var(--sc-boost); border-color: var(--sc-boost-border); color: #FFFFFF; }
+.scratch-block.gdxfor { background: var(--sc-gdxfor); border-color: var(--sc-gdxfor-border); color: #FFFFFF; }
 .scratch-block.looks   { background: var(--sc-looks);     border-color: var(--sc-looks-border);     color: #FFFFFF; }
 .scratch-block.sound   { background: var(--sc-sound);     border-color: var(--sc-sound-border);     color: #FFFFFF; }
 .scratch-block.control { background: var(--sc-control);   border-color: var(--sc-control-border);   color: #FFFFFF; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12); }
