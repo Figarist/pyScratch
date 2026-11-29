@@ -69,6 +69,10 @@
   --sc-text2speech-border: #4A6BD0;
   --sc-translate: #29BEB8;
   --sc-translate-border: #1E968F;
+  --sc-videoSensing: #0FBD8C;
+  --sc-videoSensing-border: #0B8E69;
+  --sc-makeymakey: #0FBD8C;
+  --sc-makeymakey-border: #0B8E69;
 
   /* Radii & Shadows */
   --sc-radius-sm: 4px;               /* 0.25rem */
@@ -618,6 +622,8 @@ button.danger:hover {
 [data-category="music"], [data-group="music"]         { --cat: var(--sc-music);     --cat-border: var(--sc-music-border); }
 [data-category="text2speech"], [data-group="text2speech"] { --cat: var(--sc-text2speech); --cat-border: var(--sc-text2speech-border); }
 [data-category="translate"], [data-group="translate"] { --cat: var(--sc-translate); --cat-border: var(--sc-translate-border); }
+[data-category="videoSensing"], [data-group="videoSensing"] { --cat: var(--sc-videoSensing); --cat-border: var(--sc-videoSensing-border); }
+[data-category="makeymakey"], [data-group="makeymakey"] { --cat: var(--sc-makeymakey); --cat-border: var(--sc-makeymakey-border); }
 
 /* Palette flyout (insertable snippets, styled as Scratch blocks) */
 .flyout {
@@ -1540,6 +1546,8 @@ body.stage-fullscreen [data-stage-size] {
 .scratch-block.music   { background: var(--sc-music);     border-color: var(--sc-music-border);     color: #FFFFFF; }
 .scratch-block.text2speech { background: var(--sc-text2speech); border-color: var(--sc-text2speech-border); color: #FFFFFF; }
 .scratch-block.translate { background: var(--sc-translate); border-color: var(--sc-translate-border); color: #FFFFFF; }
+.scratch-block.videoSensing { background: var(--sc-videoSensing); border-color: var(--sc-videoSensing-border); color: #FFFFFF; }
+.scratch-block.makeymakey { background: var(--sc-makeymakey); border-color: var(--sc-makeymakey-border); color: #FFFFFF; }
 .scratch-block.looks   { background: var(--sc-looks);     border-color: var(--sc-looks-border);     color: #FFFFFF; }
 .scratch-block.sound   { background: var(--sc-sound);     border-color: var(--sc-sound-border);     color: #FFFFFF; }
 .scratch-block.control { background: var(--sc-control);   border-color: var(--sc-control-border);   color: #FFFFFF; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12); }

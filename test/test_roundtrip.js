@@ -1073,9 +1073,9 @@ def cancel_other():
       c.sprite.blocks = {
         b_1: { opcode: 'event_whenflagclicked', next: 'b_2', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 10, y: 10 },
         b_2: { opcode: 'motion_movesteps', next: null, parent: 'b_1', inputs: { STEPS: [1, [4, '10']] }, fields: {}, shadow: false, topLevel: false },
-        b_3: { opcode: 'makeymakey_whenMakeyKeyPressed', next: 'b_4', parent: null, inputs: { KEY: [1, 'b_5'] }, fields: {}, shadow: false, topLevel: true, x: 300, y: 300 },
-        b_4: { opcode: 'videoSensing_videoToggle', next: null, parent: 'b_3', inputs: { NOTE: [1, [4, '60']], BEATS: [1, [4, '0.25']] }, fields: {}, shadow: false, topLevel: false },
-        b_5: { opcode: 'makeymakey_menu_KEY', next: null, parent: 'b_3', inputs: {}, fields: { KEY: ['_mouse_', null] }, shadow: true, topLevel: false }
+        b_3: { opcode: 'wedo2_whenDistance', next: 'b_4', parent: null, inputs: { OP: [1, 'b_5'], REFERENCE: [1, [4, '50']] }, fields: {}, shadow: false, topLevel: true, x: 300, y: 300 },
+        b_4: { opcode: 'wedo2_motorOnFor', next: null, parent: 'b_3', inputs: { DURATION: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false },
+        b_5: { opcode: 'wedo2_menu_OP', next: null, parent: 'b_3', inputs: {}, fields: { OP: ['<', null] }, shadow: true, topLevel: false }
       };
       c.sprite.comments = {
         cm_dead: { blockId: 'b_2', x: 0, y: 0, width: 100, height: 100, minimized: false, text: 'gone' },
@@ -1084,20 +1084,20 @@ def cancel_other():
       };
       const code = decompileTarget(c.sprite, c.stage);
       assert(code.includes('@when_flag_clicked') && code.includes('move(10)'), 'supported script still decompiles');
-      assert(code.includes('makeymakey_whenMakeyKeyPressed'), 'unsupported script must be mentioned in a comment');
+      assert(code.includes('wedo2_whenDistance'), 'unsupported script must be mentioned in a comment');
       assert(!code.includes('невідомий блок'), 'unsupported script must not be half-rendered');
       for (let round = 0; round < 3; round++) {
         compileToScratch(code, c.sprite, c.stage, c.json);
         const o = ops(c.sprite);
-        assert.strictEqual(o.filter((x) => x === 'videoSensing_videoToggle').length, 1, 'raw script kept exactly once (round ' + round + ')');
-        assert.strictEqual(o.filter((x) => x === 'makeymakey_whenMakeyKeyPressed').length, 1, 'raw hat kept exactly once');
+        assert.strictEqual(o.filter((x) => x === 'wedo2_motorOnFor').length, 1, 'raw script kept exactly once (round ' + round + ')');
+        assert.strictEqual(o.filter((x) => x === 'wedo2_whenDistance').length, 1, 'raw hat kept exactly once');
         assert.strictEqual(o.filter((x) => x === 'motion_movesteps').length, 1, 'compiled script not duplicated');
       }
-      const rawHatId = Object.keys(c.sprite.blocks).find((k) => c.sprite.blocks[k].opcode === 'makeymakey_whenMakeyKeyPressed');
+      const rawHatId = Object.keys(c.sprite.blocks).find((k) => c.sprite.blocks[k].opcode === 'wedo2_whenDistance');
       const rawHat = c.sprite.blocks[rawHatId];
       assert.notStrictEqual(c.sprite.blocks[rawHat.next].opcode, undefined, 'raw next link resolves');
       assert.strictEqual(c.sprite.blocks[rawHat.next].parent, rawHatId, 'raw parent link follows the id remap');
-      assert.strictEqual(c.sprite.blocks[rawHat.inputs.KEY[1]].opcode, 'makeymakey_menu_KEY', 'raw shadow input follows id remap');
+      assert.strictEqual(c.sprite.blocks[rawHat.inputs.OP[1]].opcode, 'wedo2_menu_OP', 'raw shadow input follows id remap');
       const flagHat = Object.values(c.sprite.blocks).find((b) => b.opcode === 'event_whenflagclicked');
       assert(flagHat && flagHat.next && c.sprite.blocks[flagHat.next].opcode === 'motion_movesteps', 'compiled script intact next to raw');
       const commentTexts = Object.values(c.sprite.comments).map((cm) => cm.text).sort();
@@ -1115,10 +1115,10 @@ def cancel_other():
         d1: { opcode: 'procedures_definition', next: 'd2', parent: null, inputs: { custom_block: [1, 'p1'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 0 },
         p1: { opcode: 'procedures_prototype', next: null, parent: 'd1', inputs: {}, fields: {}, shadow: true, topLevel: false,
           mutation: { tagName: 'mutation', children: [], proccode: 'jingle %s', argumentids: '["a1"]', argumentnames: '["n"]', argumentdefaults: '[""]', warp: 'false' } },
-        d2: { opcode: 'videoSensing_setVideoTransparency', next: null, parent: 'd1', inputs: { TEMPO: [1, [4, '90']] }, fields: {}, shadow: false, topLevel: false }
+        d2: { opcode: 'ev3_motorTurnClockwise', next: null, parent: 'd1', inputs: { TIME: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false }
       };
       compileToScratch('@when_flag_clicked\ndef main():\n    jingle(3)\n', c.sprite, c.stage, c.json);
-      assert(ops(c.sprite).includes('videoSensing_setVideoTransparency'), 'raw procedure body preserved');
+      assert(ops(c.sprite).includes('ev3_motorTurnClockwise'), 'raw procedure body preserved');
       const call = Object.values(c.sprite.blocks).find((b) => b.opcode === 'procedures_call');
       assert(call && call.mutation.proccode === 'jingle %s', 'call to a raw custom block compiles');
       assert(compileErr('def jingle(n):\n    move(n)\n') === null, 'sanity: plain def compiles on a fresh sprite');
@@ -2435,7 +2435,276 @@ def main():
     }
   }
 
-  console.log('ALL 19 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 20. Testing v1.8.0 Wave D: Video Sensing & Makey Makey (4-layer parity) ---');
+  {
+    const mk = () => {
+      const proj = createDefaultProject();
+      return { json: proj.projectJson, stage: proj.projectJson.targets[0], sprite: proj.projectJson.targets[1] };
+    };
+    const byOp = (t, op) => Object.values(t.blocks).filter((b) => b.opcode === op);
+    const compileErr = (src, onStage = false) => {
+      const c = mk();
+      try {
+        compileToScratch(src, onStage ? c.stage : c.sprite, c.stage, c.json);
+      } catch (e) {
+        return e;
+      }
+      return null;
+    };
+
+    // 20.1 Video Sensing compile/decompile round-trip, shadow menus, whitelists & extension bookkeeping
+    {
+      const c = mk();
+      const src = `@when_video_motion_greater_than(15)
+def on_motion():
+    video_toggle("on-flipped")
+    set_video_transparency(35)
+    m = video_on("motion", "this sprite")
+    d = video_on("direction", "Stage")
+    video_toggle("off")
+`;
+      compileToScratch(src, c.sprite, c.stage, c.json);
+      assert(c.json.extensions.includes('videoSensing'), 'videoSensing extension must be registered');
+      const hat = byOp(c.sprite, 'videoSensing_whenMotionGreaterThan')[0];
+      assert(hat && hat.inputs.REFERENCE[1][1] === '15', 'whenMotionGreaterThan REFERENCE must be 15');
+      const toggles = byOp(c.sprite, 'videoSensing_videoToggle');
+      assert.strictEqual(toggles.length, 2);
+      assert.strictEqual(c.sprite.blocks[toggles[0].inputs.VIDEO_STATE[1]].opcode, 'videoSensing_menu_VIDEO_STATE');
+      assert.strictEqual(c.sprite.blocks[toggles[0].inputs.VIDEO_STATE[1]].fields.VIDEO_STATE[0], 'on-flipped');
+      assert.strictEqual(c.sprite.blocks[toggles[1].inputs.VIDEO_STATE[1]].fields.VIDEO_STATE[0], 'off');
+      const transp = byOp(c.sprite, 'videoSensing_setVideoTransparency')[0];
+      assert(transp && transp.inputs.TRANSPARENCY[1][1] === '35', 'setVideoTransparency TRANSPARENCY must be 35');
+      const vons = byOp(c.sprite, 'videoSensing_videoOn');
+      assert.strictEqual(vons.length, 2);
+      assert.strictEqual(c.sprite.blocks[vons[0].inputs.ATTRIBUTE[1]].fields.ATTRIBUTE[0], 'motion');
+      assert.strictEqual(c.sprite.blocks[vons[0].inputs.SUBJECT[1]].fields.SUBJECT[0], 'this sprite');
+      assert.strictEqual(c.sprite.blocks[vons[1].inputs.ATTRIBUTE[1]].fields.ATTRIBUTE[0], 'direction');
+      assert.strictEqual(c.sprite.blocks[vons[1].inputs.SUBJECT[1]].fields.SUBJECT[0], 'Stage');
+
+      const dec1 = decompileTarget(c.sprite, c.stage);
+      for (const expected of [
+        '@when_video_motion_greater_than(15)',
+        'video_toggle("on-flipped")',
+        'set_video_transparency(35)',
+        'video_on("motion", "this sprite")',
+        'video_on("direction", "Stage")',
+        'video_toggle("off")'
+      ]) {
+        assert(dec1.includes(expected), `Decompiled Video Sensing missing: ${expected}\n${dec1}`);
+      }
+      const c2 = mk();
+      compileToScratch(dec1, c2.sprite, c2.stage, c2.json);
+      assert.strictEqual(decompileTarget(c2.sprite, c2.stage), dec1, 'Video Sensing round-trip must be 100% idempotent');
+
+      // Whitelist validation
+      assert(compileErr('@when_flag_clicked\ndef m():\n    video_toggle("mirror")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = video_on("speed", "Stage")\n') instanceof CompileError);
+      assert(compileErr('@when_flag_clicked\ndef m():\n    x = video_on("motion", "Sprite2")\n') instanceof CompileError);
+
+      // Extension cleanup when removed
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('videoSensing'), 'videoSensing extension must be dropped when unused');
+    }
+
+    // 20.2 Makey Makey compile/decompile round-trip, shadow menus, whitelists & 5-locale formatBlockUk
+    {
+      const c = mk();
+      const src = `@when_makey_key_pressed("SPACE")
+def on_space():
+    move(10)
+
+@when_makey_key_pressed("w")
+def on_w():
+    turn_right(15)
+
+@when_makey_sequence_pressed("LEFT UP RIGHT")
+def on_combo():
+    say("Combo!", 1)
+
+@when_makey_sequence_pressed("UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT")
+def on_konami():
+    say("Konami!", 1)
+`;
+      compileToScratch(src, c.sprite, c.stage, c.json);
+      assert(c.json.extensions.includes('makeymakey'), 'makeymakey extension must be registered');
+      const kHats = byOp(c.sprite, 'makeymakey_whenMakeyKeyPressed');
+      assert.strictEqual(kHats.length, 2);
+      assert.strictEqual(c.sprite.blocks[kHats[0].inputs.KEY[1]].opcode, 'makeymakey_menu_KEY');
+      assert.strictEqual(c.sprite.blocks[kHats[0].inputs.KEY[1]].fields.KEY[0], 'SPACE');
+      assert.strictEqual(c.sprite.blocks[kHats[1].inputs.KEY[1]].fields.KEY[0], 'w');
+      const sHats = byOp(c.sprite, 'makeymakey_whenCodePressed');
+      assert.strictEqual(sHats.length, 2);
+      assert.strictEqual(c.sprite.blocks[sHats[0].inputs.SEQUENCE[1]].opcode, 'makeymakey_menu_SEQUENCE');
+      assert.strictEqual(c.sprite.blocks[sHats[0].inputs.SEQUENCE[1]].fields.SEQUENCE[0], 'LEFT UP RIGHT');
+      assert.strictEqual(c.sprite.blocks[sHats[1].inputs.SEQUENCE[1]].fields.SEQUENCE[0], 'UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT');
+
+      const dec1 = decompileTarget(c.sprite, c.stage);
+      assert(dec1.includes('@when_makey_key_pressed("SPACE")'));
+      assert(dec1.includes('@when_makey_key_pressed("w")'));
+      assert(dec1.includes('@when_makey_sequence_pressed("LEFT UP RIGHT")'));
+      assert(dec1.includes('@when_makey_sequence_pressed("UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT")'));
+      const c2 = mk();
+      compileToScratch(dec1, c2.sprite, c2.stage, c2.json);
+      assert.strictEqual(decompileTarget(c2.sprite, c2.stage), dec1, 'Makey Makey round-trip must be 100% idempotent');
+
+      // Whitelist validation
+      assert(compileErr('@when_makey_key_pressed("z")\ndef m():\n    move(1)\n') instanceof CompileError);
+      assert(compileErr('@when_makey_sequence_pressed("A B C")\ndef m():\n    move(1)\n') instanceof CompileError);
+
+      // 5-locale formatBlockUk check for both extensions
+      global.PyScratchI18n = I18n;
+      try {
+        const cv = mk();
+        compileToScratch('@when_video_motion_greater_than(10)\ndef v():\n    video_toggle("on")\n    set_video_transparency(50)\n    say(video_on("motion", "Stage"))\n\n@when_makey_key_pressed("SPACE")\ndef mk1():\n    pass\n\n@when_makey_sequence_pressed("LEFT UP RIGHT")\ndef mk2():\n    pass\n', cv.sprite, cv.stage, cv.json);
+        for (const lang of ['uk', 'en', 'pl', 'ru', 'ko']) {
+          I18n.setLang(lang, false);
+          for (const [id, b] of Object.entries(cv.sprite.blocks)) {
+            if (b.shadow) continue;
+            const fb = formatBlockUk(id, cv.sprite.blocks);
+            assert(fb.label && fb.label !== b.opcode, `Missing ${lang} formatBlock label for ${b.opcode}`);
+          }
+        }
+      } finally {
+        I18n.setLang('uk', false);
+        delete global.PyScratchI18n;
+      }
+
+      // Extension cleanup
+      compileToScratch('@when_flag_clicked\ndef m():\n    move(1)\n', c.sprite, c.stage, c.json);
+      assert(!c.json.extensions.includes('makeymakey'), 'makeymakey extension must be dropped when unused');
+    }
+
+    // 20.3 Optical motion detection (computeVideoMotion) & Makey Makey helpers
+    {
+      const W = 48;
+      const H = 36;
+      const makeBarFrame = (cx) => {
+        const buf = new Uint8ClampedArray(W * H * 4);
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const dist = Math.abs(x - cx);
+            const val = dist <= 6 ? Math.max(0, Math.round(255 * (1 - dist / 7))) : 0;
+            const i = (y * W + x) * 4;
+            buf[i] = val; buf[i + 1] = val; buf[i + 2] = val; buf[i + 3] = 255;
+          }
+        }
+        return buf;
+      };
+      const f1 = makeBarFrame(20);
+      const f2Right = makeBarFrame(22);
+      const f2Left = makeBarFrame(18);
+      const still = StagePreview.computeVideoMotion(f1, f1, W, H);
+      assert.strictEqual(still.motion, 0, 'Identical frames must produce motion=0');
+      const right = StagePreview.computeVideoMotion(f1, f2Right, W, H);
+      assert(right.motion > 0, `Rightward bar shift must produce motion > 0, got ${right.motion}`);
+      assert(right.direction > 45 && right.direction < 135, `Rightward shift must point ~+90 deg, got ${right.direction}`);
+      const left = StagePreview.computeVideoMotion(f1, f2Left, W, H);
+      assert(left.motion > 0, `Leftward bar shift must produce motion > 0, got ${left.motion}`);
+      assert(left.direction < -45 && left.direction > -135, `Leftward shift must point ~-90 deg, got ${left.direction}`);
+
+      assert.strictEqual(StagePreview.normalizeMakeyRuntimeKey('space'), 'SPACE');
+      assert.strictEqual(StagePreview.normalizeMakeyRuntimeKey('up arrow'), 'UP');
+      assert.strictEqual(StagePreview.normalizeMakeyRuntimeKey('W'), 'w');
+      assert.strictEqual(StagePreview.normalizeMakeyRuntimeKey('z'), null);
+      assert.strictEqual(StagePreview.matchMakeySequence(['UP', 'LEFT', 'UP', 'RIGHT'], 'LEFT UP RIGHT'), true);
+      assert.strictEqual(StagePreview.matchMakeySequence(['LEFT', 'UP'], 'LEFT UP RIGHT'), false);
+    }
+
+    // 20.4 Headless StagePreview: lazy webcam lifecycle, track cleanup, late-resolve guard & Makey runtime
+    {
+      const prevNav = global.navigator;
+      try {
+        let videoCalls = 0;
+        let stoppedTracks = 0;
+        let pendingResolve = null;
+        const makeStream = () => ({ getTracks: () => [{ stop() { stoppedTracks++; } }] });
+        Object.defineProperty(global, 'navigator', {
+          value: {
+            mediaDevices: {
+              getUserMedia: () => {
+                videoCalls++;
+                return new Promise((res) => { pendingResolve = res; });
+              }
+            }
+          },
+          configurable: true,
+          writable: true
+        });
+
+        const simV = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        // Zero overhead: running non-video script never calls getUserMedia
+        await simV.runAst(parse(tokenize('@when_flag_clicked\ndef m():\n    move(5)\n')));
+        assert.strictEqual(videoCalls, 0, 'Non-video project must not call getUserMedia');
+
+        // Late-resolve guard: reset() while getUserMedia is pending must stop stream on resolve
+        simV._setVideoState('on');
+        assert.strictEqual(videoCalls, 1);
+        const staleResolve = pendingResolve;
+        simV.reset();
+        staleResolve(makeStream());
+        await new Promise((r) => setTimeout(r, 10));
+        assert.strictEqual(stoppedTracks, 1, 'Late-resolving webcam stream after reset() must immediately stop tracks');
+        assert.strictEqual(simV._videoStreamState, 'idle');
+
+        // Active webcam + transparency + video_toggle("off") cleanup + stop("all") cleanup
+        Object.defineProperty(global, 'navigator', {
+          value: { mediaDevices: { getUserMedia: () => Promise.resolve(makeStream()) } },
+          configurable: true,
+          writable: true
+        });
+        await simV.runAst(parse(tokenize('@when_flag_clicked\ndef m():\n    video_toggle("on")\n    set_video_transparency(25)\n')));
+        await new Promise((r) => setTimeout(r, 10));
+        assert.strictEqual(simV._videoStreamState, 'active');
+        assert.strictEqual(simV._videoTransparency, 25);
+        simV._setVideoState('off');
+        assert.strictEqual(stoppedTracks, 2, 'video_toggle("off") must stop webcam tracks');
+        assert.strictEqual(simV._videoStreamState, 'idle');
+
+        // Makey Makey runtime key & sequence handlers
+        const simMk = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        await simMk.runAst(parse(tokenize(`@when_makey_key_pressed("SPACE")
+def on_sp():
+    sp_hits += 1
+
+@when_makey_sequence_pressed("LEFT UP RIGHT")
+def on_seq():
+    seq_hits += 1
+`)));
+        simMk.triggerKey('space');
+        simMk.triggerKey('left arrow');
+        simMk.triggerKey('up arrow');
+        simMk.triggerKey('right arrow');
+        await new Promise((r) => setTimeout(r, 20));
+        assert.strictEqual(simMk.vars.sp_hits, 1, 'Makey key handler must trigger on space');
+        assert.strictEqual(simMk.vars.seq_hits, 1, 'Makey sequence handler must trigger on LEFT UP RIGHT');
+        simMk.reset();
+      } finally {
+        Object.defineProperty(global, 'navigator', { value: prevNav, configurable: true, writable: true });
+      }
+    }
+
+    // 20.5 5-locale HTML categories & palette tooltips for Wave D
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      assert(html.includes('data-category="videoSensing"'), `${rel} must include videoSensing category`);
+      assert(html.includes('data-category="makeymakey"'), `${rel} must include makeymakey category`);
+    }
+    for (const chip of [
+      '@when_video_motion_greater_than(10)',
+      'video_on("motion", "this sprite")',
+      'video_toggle("on")',
+      'set_video_transparency(50)',
+      '@when_makey_key_pressed("SPACE")',
+      '@when_makey_sequence_pressed("LEFT UP RIGHT")'
+    ]) {
+      for (const lang of ['uk', 'en', 'pl', 'ru', 'ko']) {
+        const tip = I18n.getPaletteTip(chip, lang);
+        assert(tip && tip.length > 5, `Missing ${lang} tooltip for ${chip}`);
+      }
+    }
+  }
+
+  console.log('ALL 20 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

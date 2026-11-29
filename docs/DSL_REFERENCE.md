@@ -53,7 +53,7 @@ The compiler rejects values Scratch would silently ignore, with a `CompileError`
 - Calling a custom block with the wrong number of arguments is a `CompileError`.
 
 ### Imported Projects: Scripts the DSL Cannot Express
-When an imported `.sb3` contains top-level scripts with opcodes the decompiler does not know (unknown hats, extension blocks such as `videoSensing_*` or `makeymakey_*`, loose block stacks, …), `decompileTarget` does not render them; it prints a `# [kept unchanged] …` comment instead (`# [збережено без змін] …` on the Ukrainian page, `# [сохранено без изменений] …` on the Russian one). On every recompile `compileToScratch` keeps those scripts verbatim: their blocks are merged back into `target.blocks` (ids that collide with generated ids are renamed to `raw_<id>`, with `parent`/`next`/inputs/comment links rewritten), their variables/lists/broadcasts are protected from orphan cleanup, and custom blocks defined inside such scripts remain callable from DSL code. They cannot be edited or deleted from the code editor. Comments attached to regenerated blocks are dropped (workspace comments and comments on preserved scripts are kept), and monitors of variables/lists removed by the cleanup are removed from `project.monitors`.
+When an imported `.sb3` contains top-level scripts with opcodes the decompiler does not know (unknown hats, hardware extension blocks such as `wedo2_*`, `microbit_*`, or `ev3_*`, loose block stacks, …), `decompileTarget` does not render them; it prints a `# [kept unchanged] …` comment instead (`# [збережено без змін] …` on the Ukrainian page, `# [сохранено без изменений] …` on the Russian one). On every recompile `compileToScratch` keeps those scripts verbatim: their blocks are merged back into `target.blocks` (ids that collide with generated ids are renamed to `raw_<id>`, with `parent`/`next`/inputs/comment links rewritten), their variables/lists/broadcasts are protected from orphan cleanup, and custom blocks defined inside such scripts remain callable from DSL code. They cannot be edited or deleted from the code editor. Comments attached to regenerated blocks are dropped (workspace comments and comments on preserved scripts are kept), and monitors of variables/lists removed by the cleanup are removed from `project.monitors`.
 
 ---
 
@@ -530,7 +530,46 @@ def talk():
 
 ---
 
-## 14. Browser IDE URL Query Parameters
+## 14. Video Sensing & Makey Makey (`videoSensing_*`, `makeymakey_*`)
+
+Using any Video Sensing or Makey Makey block automatically appends `"videoSensing"` or `"makeymakey"` to `projectJson.extensions` (and removes it when no target uses those opcodes). Both extensions work on sprites and on the Stage.
+
+### Video Sensing (`videoSensing_*`)
+
+| Python DSL | Scratch 3.0 Opcode | Inputs | Notes |
+| --- | --- | --- | --- |
+| `@when_video_motion_greater_than(val)` | `videoSensing_whenMotionGreaterThan` | `REFERENCE` (number shadow `[4, ...]`) | Edge-triggered hat firing when video motion on this sprite (or Stage) exceeds `val` (polled every 50 ms in `StagePreview`). |
+| `video_on(attr, subject)` | `videoSensing_videoOn` | `ATTRIBUTE` (shadow `videoSensing_menu_ATTRIBUTE`), `SUBJECT` (shadow `videoSensing_menu_SUBJECT`) | Reporter. `attr`: `"motion"` (`0..100`, or `-1` if webcam unavailable) or `"direction"` (`-180..180`). `subject`: `"this sprite"` or `"Stage"`. Accepts dynamic reporter expressions in either slot. |
+| `video_toggle(state)` | `videoSensing_videoToggle` | `VIDEO_STATE` (shadow `videoSensing_menu_VIDEO_STATE`) | Turns the webcam layer `"on"`, `"off"`, or `"on-flipped"` (horizontally mirrored). `"off"` stops all active video tracks immediately. |
+| `set_video_transparency(val)` | `videoSensing_setVideoTransparency` | `TRANSPARENCY` (number shadow `[4, ...]`) | Sets stage video overlay transparency (`0` = opaque, `50` = default half-transparent, `100` = fully transparent). |
+
+> **Simulator note**: `StagePreview` requests `navigator.mediaDevices.getUserMedia({ video: true })` lazily on first video call (zero overhead when unused), computes Lucas-Kanade optical flow on a downsampled `48×36` frame buffer (full Stage or sprite bounding-box region), and stops all camera tracks on `video_toggle("off")`, `reset()`, and `stop("all")`.
+
+### Makey Makey (`makeymakey_*`)
+
+| Python DSL | Scratch 3.0 Opcode | Inputs | Notes |
+| --- | --- | --- | --- |
+| `@when_makey_key_pressed(key)` | `makeymakey_whenMakeyKeyPressed` | `KEY` (shadow `makeymakey_menu_KEY`, field `KEY`) | Valid keys: `"SPACE"`, `"UP"`, `"DOWN"`, `"RIGHT"`, `"LEFT"`, `"w"`, `"a"`, `"s"`, `"d"`, `"f"`, `"g"` (also accepts Scratch-style aliases such as `"space"`, `"up arrow"` during compilation). |
+| `@when_makey_sequence_pressed(seq)` | `makeymakey_whenCodePressed` | `SEQUENCE` (shadow `makeymakey_menu_SEQUENCE`, field `SEQUENCE`) | Valid sequences: `"LEFT UP RIGHT"`, `"RIGHT UP LEFT"`, `"LEFT RIGHT"`, `"RIGHT LEFT"`, `"UP DOWN"`, `"DOWN UP"`, `"UP RIGHT DOWN LEFT"`, `"UP LEFT DOWN RIGHT"`, `"UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT"`. In `StagePreview`, key presses are tracked in a 16-key ring buffer with a 3-second inactivity timeout. |
+
+```python
+@when_flag_clicked
+def setup_cam():
+    video_toggle("on-flipped")
+    set_video_transparency(35)
+
+@when_video_motion_greater_than(20)
+def on_wave():
+    say(join("Motion: ", video_on("motion", "this sprite")), 1)
+
+@when_makey_sequence_pressed("LEFT UP RIGHT")
+def secret_combo():
+    play_sound("pop")
+```
+
+---
+
+## 15. Browser IDE URL Query Parameters
 
 The web application ([`index.html`](../index.html) / [`js/app.js`](../js/app.js)) parses `window.location.search` on startup to support iframe embeds, lesson deep-links, and shareable programs:
 

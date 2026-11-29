@@ -307,6 +307,98 @@
     return Math.min(100, Math.max(0, Math.round(scaled)));
   }
 
+  function computeVideoMotion(prevRgba, currRgba, width, height, region = null) {
+    const w = Math.floor(Number(width) || 0);
+    const h = Math.floor(Number(height) || 0);
+    if (w < 3 || h < 3 || !prevRgba || !currRgba || prevRgba.length < w * h * 4 || currRgba.length < w * h * 4) {
+      return { motion: 0, direction: 0 };
+    }
+    const x0 = region && Number.isFinite(region.x0) ? Math.max(1, Math.min(w - 2, Math.floor(region.x0))) : 1;
+    const x1 = region && Number.isFinite(region.x1) ? Math.max(1, Math.min(w - 2, Math.ceil(region.x1))) : w - 2;
+    const y0 = region && Number.isFinite(region.y0) ? Math.max(1, Math.min(h - 2, Math.floor(region.y0))) : 1;
+    const y1 = region && Number.isFinite(region.y1) ? Math.max(1, Math.min(h - 2, Math.ceil(region.y1))) : h - 2;
+    if (x0 > x1 || y0 > y1) return { motion: 0, direction: 0 };
+
+    const lumAt = (buf, x, y) => {
+      const idx = (y * w + x) * 4;
+      return (buf[idx] * 77 + buf[idx + 1] * 150 + buf[idx + 2] * 29) >> 8;
+    };
+
+    let axx = 0;
+    let ayy = 0;
+    let axy = 0;
+    let bx = 0;
+    let by = 0;
+    let absDiffSum = 0;
+    let changedCount = 0;
+    const totalPixels = (x1 - x0 + 1) * (y1 - y0 + 1);
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dt = lumAt(currRgba, x, y) - lumAt(prevRgba, x, y);
+        const adt = Math.abs(dt);
+        if (adt < 10) continue;
+        absDiffSum += adt;
+        changedCount++;
+        const dx = (lumAt(currRgba, x + 1, y) - lumAt(currRgba, x - 1, y)) * 0.5;
+        const dy = (lumAt(currRgba, x, y + 1) - lumAt(currRgba, x, y - 1)) * 0.5;
+        axx += dx * dx;
+        ayy += dy * dy;
+        axy += dx * dy;
+        bx += dx * dt;
+        by += dy * dt;
+      }
+    }
+
+    if (changedCount === 0 || totalPixels <= 0) return { motion: 0, direction: 0 };
+    const avgDiff = absDiffSum / totalPixels;
+    const motion = Math.min(100, Math.max(0, Math.round(avgDiff * 2.5)));
+    if (motion === 0) return { motion: 0, direction: 0 };
+
+    let vx = 0;
+    let vy = 0;
+    const det = axx * ayy - axy * axy;
+    if (Math.abs(det) > 1e-3) {
+      vx = (-ayy * bx + axy * by) / det;
+      vy = (axy * bx - axx * by) / det;
+    } else if (axx + ayy > 1e-3) {
+      vx = -bx / (axx + ayy);
+      vy = -by / (axx + ayy);
+    }
+    const mag = Math.hypot(vx, vy);
+    if (!(mag > 1e-4)) return { motion, direction: 0 };
+    let dir = Math.round((Math.atan2(vx, -vy) * 180) / Math.PI);
+    if (dir <= -180) dir += 360;
+    if (dir > 180) dir -= 360;
+    return { motion, direction: dir };
+  }
+
+  function normalizeMakeyRuntimeKey(key) {
+    const raw = String(key === undefined || key === null ? '' : key).trim();
+    if (!raw) return key === ' ' ? 'SPACE' : null;
+    const low = raw.toLowerCase();
+    if (low === 'space' || low === ' ') return 'SPACE';
+    if (low === 'up arrow' || low === 'arrowup' || low === 'up') return 'UP';
+    if (low === 'down arrow' || low === 'arrowdown' || low === 'down') return 'DOWN';
+    if (low === 'right arrow' || low === 'arrowright' || low === 'right') return 'RIGHT';
+    if (low === 'left arrow' || low === 'arrowleft' || low === 'left') return 'LEFT';
+    if (['w', 'a', 's', 'd', 'f', 'g'].includes(low)) return low;
+    return null;
+  }
+
+  function matchMakeySequence(history, sequenceStr) {
+    if (!Array.isArray(history) || !sequenceStr) return false;
+    const tokens = String(sequenceStr).trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length || history.length < tokens.length) return false;
+    const start = history.length - tokens.length;
+    for (let i = 0; i < tokens.length; i++) {
+      const expected = normalizeMakeyRuntimeKey(tokens[i]) || tokens[i].toUpperCase();
+      const actual = normalizeMakeyRuntimeKey(history[start + i]) || String(history[start + i]).toUpperCase();
+      if (actual !== expected) return false;
+    }
+    return true;
+  }
+
   function layoutMonitors(monitors) {
     const placed = [];
     const rectsOverlap = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
@@ -412,6 +504,23 @@
       this._micBuffer = null;
       this._micByteBuffer = null;
       this._micEpoch = 0;
+      this._videoState = 'off';
+      this._videoExplicitlyOff = false;
+      this._videoTransparency = 50;
+      this._videoStreamState = 'idle';
+      this._videoStream = null;
+      this._videoEl = null;
+      this._videoCanvas = null;
+      this._videoCtx = null;
+      this._videoPrevFrame = null;
+      this._videoCurrFrame = null;
+      this._videoLastSampleMs = 0;
+      this._videoEpoch = 0;
+      this._videoStageMotion = -1;
+      this._videoStageDirection = 0;
+      this._makeyKeyHistory = [];
+      this._makeyLastKeyMs = 0;
+      this._activeMakeyHandlers = new WeakMap();
       this.backdrops = ['space_bg', 'level_2', 'grid_bg'];
       this.backdropColors = {
         space_bg: '#0c1016',
@@ -701,6 +810,167 @@
       this._micBuffer = null;
       this._micByteBuffer = null;
       this._micState = 'idle';
+    }
+
+    _initVideo() {
+      if (this._videoStreamState !== 'idle') return;
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (!nav || !nav.mediaDevices || typeof nav.mediaDevices.getUserMedia !== 'function') {
+        this._videoStreamState = 'unavailable';
+        return;
+      }
+      this._videoStreamState = 'requesting';
+      const epoch = ++this._videoEpoch;
+      try {
+        const p = nav.mediaDevices.getUserMedia({ video: true });
+        if (!p || typeof p.then !== 'function') {
+          this._videoStreamState = 'unavailable';
+          return;
+        }
+        p.then((stream) => {
+          if (epoch !== this._videoEpoch || this._videoStreamState !== 'requesting' || this._videoState === 'off') {
+            try {
+              if (stream && typeof stream.getTracks === 'function') {
+                stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+              }
+            } catch (_) {}
+            return;
+          }
+          let videoEl = null;
+          if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+            try {
+              videoEl = document.createElement('video');
+              videoEl.muted = true;
+              videoEl.playsInline = true;
+              videoEl.autoplay = true;
+              videoEl.srcObject = stream;
+              if (typeof videoEl.play === 'function') {
+                const pr = videoEl.play();
+                if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+              }
+            } catch (_) {}
+          }
+          this._videoStream = stream;
+          this._videoEl = videoEl;
+          this._videoStreamState = 'active';
+        }).catch(() => {
+          if (epoch === this._videoEpoch) this._videoStreamState = 'denied';
+        });
+      } catch (_) {
+        this._videoStreamState = 'unavailable';
+      }
+    }
+
+    _stopVideo() {
+      this._videoEpoch = (this._videoEpoch || 0) + 1;
+      try {
+        if (this._videoEl) {
+          if (typeof this._videoEl.pause === 'function') this._videoEl.pause();
+          this._videoEl.srcObject = null;
+        }
+      } catch (_) {}
+      try {
+        if (this._videoStream && typeof this._videoStream.getTracks === 'function') {
+          this._videoStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+        }
+      } catch (_) {}
+      this._videoStream = null;
+      this._videoEl = null;
+      this._videoPrevFrame = null;
+      this._videoCurrFrame = null;
+      this._videoLastSampleMs = 0;
+      this._videoStageMotion = -1;
+      this._videoStageDirection = 0;
+      this._videoStreamState = 'idle';
+    }
+
+    _setVideoState(state) {
+      const norm = String(state || 'on').toLowerCase();
+      if (norm === 'off') {
+        this._videoState = 'off';
+        this._videoExplicitlyOff = true;
+        this._stopVideo();
+        return;
+      }
+      this._videoExplicitlyOff = false;
+      this._videoState = norm === 'on-flipped' ? 'on-flipped' : 'on';
+      if (this._videoStreamState === 'idle') this._initVideo();
+    }
+
+    _setVideoTransparency(val) {
+      this._videoTransparency = Math.max(0, Math.min(100, toScratchNumber(val)));
+    }
+
+    _sampleVideoFrame(force = false) {
+      if (this._videoState === 'off') return;
+      const now = Date.now();
+      if (!force && now - this._videoLastSampleMs < 66) return;
+      const el = this._videoEl;
+      if (!el || this._videoStreamState !== 'active') return;
+      if (typeof el.readyState === 'number' && el.readyState < 2 && !el._mockFrame) return;
+      const W = 48;
+      const H = 36;
+      let frameData = null;
+      if (el._mockFrame && el._mockFrame.length >= W * H * 4) {
+        frameData = new Uint8ClampedArray(el._mockFrame);
+      } else if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        try {
+          if (!this._videoCanvas) {
+            this._videoCanvas = document.createElement('canvas');
+            this._videoCanvas.width = W;
+            this._videoCanvas.height = H;
+            this._videoCtx = this._videoCanvas.getContext('2d', { willReadFrequently: true });
+          }
+          const vCtx = this._videoCtx;
+          if (vCtx && typeof vCtx.drawImage === 'function' && typeof vCtx.getImageData === 'function') {
+            vCtx.save();
+            vCtx.clearRect(0, 0, W, H);
+            if (this._videoState === 'on-flipped') {
+              vCtx.translate(W, 0);
+              vCtx.scale(-1, 1);
+            }
+            vCtx.drawImage(el, 0, 0, W, H);
+            vCtx.restore();
+            const imgData = vCtx.getImageData(0, 0, W, H);
+            if (imgData && imgData.data && imgData.data.length === W * H * 4) {
+              frameData = new Uint8ClampedArray(imgData.data);
+            }
+          }
+        } catch (_) {}
+      }
+      if (!frameData) return;
+      this._videoLastSampleMs = now;
+      this._videoPrevFrame = this._videoCurrFrame;
+      this._videoCurrFrame = frameData;
+      if (this._videoPrevFrame && this._videoCurrFrame) {
+        const res = computeVideoMotion(this._videoPrevFrame, this._videoCurrFrame, W, H, null);
+        this._videoStageMotion = res.motion;
+        this._videoStageDirection = res.direction;
+      }
+    }
+
+    _getVideoMotionForActor(attribute, subject, actor) {
+      const attr = String(attribute || 'motion').toLowerCase();
+      const subj = String(subject || 'this sprite');
+      if (this._videoState === 'off' && !this._videoExplicitlyOff && this._videoStreamState === 'idle') {
+        this._setVideoState('on');
+      }
+      this._sampleVideoFrame();
+      if (!this._videoPrevFrame || !this._videoCurrFrame) {
+        return attr === 'direction' ? 0 : -1;
+      }
+      if (subj === 'Stage' || subj.toLowerCase() === 'stage' || !actor || actor.isStage) {
+        return attr === 'direction' ? this._videoStageDirection : this._videoStageMotion;
+      }
+      const b = this._getActorWorldBounds(actor);
+      const region = {
+        x0: Math.floor(((b.left + 240) / 480) * 48),
+        x1: Math.ceil(((b.right + 240) / 480) * 48),
+        y0: Math.floor(((180 - b.top) / 360) * 36),
+        y1: Math.ceil(((180 - b.bottom) / 360) * 36)
+      };
+      const res = computeVideoMotion(this._videoPrevFrame, this._videoCurrFrame, 48, 36, region);
+      return attr === 'direction' ? res.direction : res.motion;
     }
 
     _getActorHalfSize(actor) {
@@ -1196,6 +1466,13 @@
       this._clearGreaterThanWatcher();
       this._stopAllSounds();
       this._stopMic();
+      this._stopVideo();
+      this._videoState = 'off';
+      this._videoExplicitlyOff = false;
+      this._videoTransparency = 50;
+      this._makeyKeyHistory = [];
+      this._makeyLastKeyMs = 0;
+      this._activeMakeyHandlers = new WeakMap();
       this._cancelSpeech();
       this.musicTempo = 60;
       this.ttsVoice = 'ALTO';
@@ -1606,6 +1883,23 @@
       }
       ctx.restore();
 
+      // 1b. Render Video Sensing layer (zero overhead when video is off)
+      if (this._videoState !== 'off' && this._videoStreamState === 'active' && this._videoEl) {
+        const alpha = Math.max(0, Math.min(1, 1 - this._videoTransparency / 100));
+        if (alpha > 0) {
+          try {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            if (this._videoState === 'on-flipped') {
+              ctx.translate(480, 0);
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(this._videoEl, 0, 0, 480, 360);
+            ctx.restore();
+          } catch (_) {}
+        }
+      }
+
       // 2. Render Pen layer
       ctx.drawImage(this.penCanvas, 0, 0);
 
@@ -1686,7 +1980,13 @@
       const hasGt = this.actors.some(
         (a) =>
           Array.isArray(a.ast) &&
-          a.ast.some((h) => h.type === 'Handler' && (h.decorator === 'when_greater_than' || h.decorator === 'when_touching'))
+          a.ast.some(
+            (h) =>
+              h.type === 'Handler' &&
+              (h.decorator === 'when_greater_than' ||
+                h.decorator === 'when_touching' ||
+                h.decorator === 'when_video_motion_greater_than')
+          )
       );
       if (!hasGt) return;
 
@@ -1715,6 +2015,18 @@
               const wasTouching = actorMap.get(h) || false;
               actorMap.set(h, touchingNow);
               if (touchingNow && !wasTouching) {
+                const scriptCtx = this._createScriptCtx(actor, myRunId);
+                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
+              }
+              continue;
+            }
+            if (h.decorator === 'when_video_motion_greater_than') {
+              const threshold = h.decArgs && h.decArgs[0] ? toScratchNumber(this.evalExpr(h.decArgs[0], actor, {})) : 10;
+              const curMotion = this._getVideoMotionForActor('motion', actor.isStage ? 'Stage' : 'this sprite', actor);
+              const isAbove = curMotion > threshold;
+              const wasAbove = actorMap.get(h) || false;
+              actorMap.set(h, isAbove);
+              if (isAbove && !wasAbove) {
                 const scriptCtx = this._createScriptCtx(actor, myRunId);
                 this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
               }
@@ -1894,9 +2206,49 @@
         this.isRunning = true;
       }
       const myRunId = this.runId;
+      const makeyToken = normalizeMakeyRuntimeKey(key);
+      if (makeyToken) {
+        const now = Date.now();
+        if (now - (this._makeyLastKeyMs || 0) > 3000) {
+          this._makeyKeyHistory = [];
+        }
+        this._makeyLastKeyMs = now;
+        this._makeyKeyHistory.push(makeyToken);
+        if (this._makeyKeyHistory.length > 16) {
+          this._makeyKeyHistory.shift();
+        }
+      }
       for (const actor of [...this.actors]) {
         if (actor._deleted) continue;
         this._triggerHandlersOnActor(actor, 'when_key_pressed', key, myRunId);
+        if (makeyToken) {
+          for (const h of actor.ast || []) {
+            if (h.type !== 'Handler') continue;
+            if (h.decorator === 'when_makey_key_pressed') {
+              const targetKey = h.decArgs && h.decArgs[0] ? normalizeMakeyRuntimeKey(h.decArgs[0].value) : null;
+              if (targetKey && targetKey === makeyToken) {
+                let makeyMap = this._activeMakeyHandlers.get(actor);
+                if (!makeyMap) {
+                  makeyMap = new Map();
+                  this._activeMakeyHandlers.set(actor, makeyMap);
+                }
+                const prevCtx = makeyMap.get(h);
+                if (prevCtx && !prevCtx.isStopped()) continue;
+                const scriptCtx = this._createScriptCtx(actor, myRunId);
+                makeyMap.set(h, scriptCtx);
+                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx).finally(() => {
+                  if (makeyMap.get(h) === scriptCtx) makeyMap.delete(h);
+                });
+              }
+            } else if (h.decorator === 'when_makey_sequence_pressed') {
+              const seq = h.decArgs && h.decArgs[0] ? String(h.decArgs[0].value || '') : '';
+              if (seq && matchMakeySequence(this._makeyKeyHistory, seq)) {
+                const scriptCtx = this._createScriptCtx(actor, myRunId);
+                this.execBlock(h.body, myRunId, actor, {}, false, scriptCtx);
+              }
+            }
+          }
+        }
       }
     }
 
@@ -2328,6 +2680,7 @@
             case 'mouse_down': return this.mouseDown;
             case 'timer': return Number(((Date.now() - this.startTime) / 1000).toFixed(2));
             case 'loudness': return this._getMicLoudness();
+            case 'video_on': return this._getVideoMotionForActor(evalArg(0), evalArg(1), actor);
             case 'tempo': return this.musicTempo;
             case 'language': return 'en';
             case 'translate': return String(evalArg(0));
@@ -3193,6 +3546,12 @@
         case 'set_language':
           this.ttsLang = String(arg(0)) || 'en';
           return undefined;
+        case 'video_toggle':
+          this._setVideoState(arg(0));
+          return undefined;
+        case 'set_video_transparency':
+          this._setVideoTransparency(arg(0));
+          return undefined;
         case 'set_volume':
           actor.volume = Math.max(0, Math.min(100, toScratchNumber(arg(0))));
           return undefined;
@@ -3358,6 +3717,9 @@
           this.runId++;
           this._stopAllSounds();
           this._stopMic();
+          this._stopVideo();
+          this._videoState = 'off';
+          this._videoExplicitlyOff = false;
           this._cancelSpeech();
           this._clearGreaterThanWatcher();
           if (this.pendingAskResolver) {
@@ -3533,6 +3895,9 @@
   StagePreview.computeActorBounds = computeActorBounds;
   StagePreview.applyPixelWarp = applyPixelWarp;
   StagePreview.computeRmsLoudness = computeRmsLoudness;
+  StagePreview.computeVideoMotion = computeVideoMotion;
+  StagePreview.normalizeMakeyRuntimeKey = normalizeMakeyRuntimeKey;
+  StagePreview.matchMakeySequence = matchMakeySequence;
   StagePreview.layoutMonitors = layoutMonitors;
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -3550,6 +3915,9 @@
       computeActorBounds,
       applyPixelWarp,
       computeRmsLoudness,
+      computeVideoMotion,
+      normalizeMakeyRuntimeKey,
+      matchMakeySequence,
       layoutMonitors
     };
   } else {

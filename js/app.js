@@ -487,7 +487,10 @@ def catch_target():
     ['cat_music', 'play_drum(1, 0.25) / rest(0.25) / play_note(60, 0.5)', 'doc_52'],
     ['cat_music', 'set_instrument(1) / set_tempo(120) / change_tempo(20) / tempo()', 'doc_53'],
     ['cat_text2speech', 'speak("Hello") / set_voice("alto") / set_language("en")', 'doc_54'],
-    ['cat_translate', 'translate("hello", "es") / language()', 'doc_55']
+    ['cat_translate', 'translate("hello", "es") / language()', 'doc_55'],
+    ['cat_videoSensing', '@when_video_motion_greater_than(10)', 'doc_56'],
+    ['cat_videoSensing', 'video_on("motion", "this sprite") / video_toggle("on") / set_video_transparency(50)', 'doc_57'],
+    ['cat_makeymakey', '@when_makey_key_pressed("SPACE") / @when_makey_sequence_pressed("LEFT UP RIGHT")', 'doc_58']
   ];
 
   const state = {
@@ -2118,7 +2121,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.7.0';
+  const DECOMPILER_VERSION = '1.8.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;

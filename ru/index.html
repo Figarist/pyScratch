@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.7.0" />
+  <link rel="stylesheet" href="../style.css?v=1.8.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">Для работы pyScratch нужен включённый JavaScript. Включите его в настройках браузера и обновите страницу.</div></noscript>
@@ -267,6 +267,8 @@
         <button type="button" class="category-item" data-category="music" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_music">Музыка</span></button>
         <button type="button" class="category-item" data-category="text2speech" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_text2speech">Озвучивание текста</span></button>
         <button type="button" class="category-item" data-category="translate" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">Перевод</span></button>
+        <button type="button" class="category-item" data-category="videoSensing" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_videoSensing">Видеораспознавание</span></button>
+        <button type="button" class="category-item" data-category="makeymakey" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_makeymakey">Makey Makey</span></button>
           </nav>
 
           <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="Нажмите, чтобы вставить команду в курсор">
@@ -444,6 +446,18 @@
           <button type="button" class="palette-chip reporter" data-insert="translate(&quot;hello&quot;, &quot;es&quot;)">translate(&quot;hello&quot;, &quot;es&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="language()">language()</button>
         </section>
+        <section class="flyout-group hidden" data-group="videoSensing" aria-labelledby="fh-videoSensing">
+          <h3 class="flyout-title" id="fh-videoSensing" data-l10n="cat_videoSensing">Видеораспознавание</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_video_motion_greater_than(10)\ndef on_video_motion():\n    say(&quot;Движение!&quot;, 1)\n">@when_video_motion_greater_than(10)</button>
+          <button type="button" class="palette-chip reporter" data-insert="video_on(&quot;motion&quot;, &quot;this sprite&quot;)">video_on(&quot;motion&quot;, &quot;this sprite&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="video_toggle(&quot;on&quot;)">video_toggle(&quot;on&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="set_video_transparency(50)">set_video_transparency(50)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="makeymakey" aria-labelledby="fh-makeymakey">
+          <h3 class="flyout-title" id="fh-makeymakey" data-l10n="cat_makeymakey">Makey Makey</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_makey_key_pressed(&quot;SPACE&quot;)\ndef on_makey():\n    move(10)\n">@when_makey_key_pressed(&quot;SPACE&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)\ndef on_seq():\n    say(&quot;Комбо!&quot;, 1)\n">@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)</button>
+        </section>
           </div>
 
           <div class="code-col">
@@ -555,24 +569,24 @@
       <p>Вкладка «Инспектор (.sb3)» проверяет проект на лимиты Scratch (5 МБ для project.json и 10 МБ на один ресурс) и помогает удалить неиспользуемые костюмы и звуки.</p>
       <h2>Что умеет Python-код</h2>
       <p>Код — это небольшой диалект Python, где каждая функция соответствует блоку Scratch: <code>move(10)</code>, <code>say("Привет!", 2)</code>, <code>if touching("edge"):</code>, <code>for i in range(10):</code>, <code>while True:</code> и так далее. Декораторы вроде <code>@when_flag_clicked</code> или <code>@when_key_pressed("space")</code> превращаются в блоки-события, <code>def</code> создаёт собственный блок из раздела «Мои блоки» (<code>@warp</code> выполняет его без обновления экрана), <code>score = 0</code> — переменная для всех спрайтов, а <code>self.hp = 100</code> — переменная только для этого спрайта.</p>
-      <p>Поддерживаются категории «Движение», «Внешность», «Звук», «События», «Управление», «Сенсоры», «Операторы», «Переменные» со списками, «Мои блоки» и клоны, а также расширения «Перо», «Музыка», «Озвучивание текста» и «Перевод». Все команды собраны во вкладке «Справочник API», а девять учебных шаблонов (пинг-понг, лабиринт, кликер и другие) дают готовые примеры.</p>
+      <p>Поддерживаются категории «Движение», «Внешность», «Звук», «События», «Управление», «Сенсоры», «Операторы», «Переменные» со списками, «Мои блоки» и клоны, а также расширения «Перо», «Музыка», «Озвучивание текста», «Перевод», «Видеораспознавание» и «Makey Makey». Все команды собраны во вкладке «Справочник API», а девять учебных шаблонов (пинг-понг, лабиринт, кликер и другие) дают готовые примеры.</p>
       <h2>Честно об ограничениях</h2>
       <ul>
         <li>Это не полноценный Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-строки, <code>**</code> и выражение <code>a if b else c</code> не поддерживаются — компилятор прямо об этом сообщит.</li>
-        <li>Скрипты с блоками расширений, которые ещё в очереди (например, Video Sensing, Makey Makey или LEGO WeDo 2.0), остаются в проекте и сохраняются без изменений, но в редакторе пока виден только комментарий.</li>
+        <li>Скрипты с блоками аппаратных расширений, которые ещё в очереди (например, LEGO WeDo 2.0, micro:bit или EV3), остаются в проекте и сохраняются без изменений, но в редакторе пока виден только комментарий.</li>
         <li>Встроенная сцена — автономный Canvas 2D симулятор: <code>translate()</code> возвращает текст без изменений, потому что предпросмотр не выходит в интернет, а между Canvas 2D и WebGL-движком Scratch возможны мелкие отличия. Окончательный результат всегда проверяйте в Scratch.</li>
         <li>Сообщения об ошибках компилятора, подписи дерева блоков и служебные комментарии конвертера переведены на пять языков: украинский, английский, польский, русский и корейский.</li>
       </ul>
       <h2 id="roadmap">История обновлений и дорожная карта</h2>
       <h3>Что уже добавлено</h3>
       <ul>
+        <li><strong>v1.8.0</strong> — полная поддержка расширений <strong>Video Sensing</strong> (живая веб-камера, оптическое определение движения и направления, прозрачность видеослоя, <code>@when_video_motion_greater_than</code>) и <strong>Makey Makey</strong> (<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>).</li>
         <li><strong>v1.7.0</strong> — попиксельный hit-test костюмов (<code>touching()</code> и клики по сцене), повёрнутый / pivot-offset bounding-box для <code>if_on_edge_bounce()</code>, Canvas 2D шейдеры эффектов «рыбий глаз» (<code>fisheye</code>) и «вихрь» (<code>whirl</code>), живой микрофон Web Audio для <code>loudness()</code> и <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
         <li><strong>v1.6.0</strong> — Python-синтаксис списков и строк (1-based <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) и двустороннее сохранение комментариев на блоках (<code>#</code> ↔ <code>target.comments</code>).</li>
         <li><strong>v1.5.0–1.5.2</strong> — точный HSB/HSV движок Пера, быстрый синхронный <code>@warp</code> для 3D/Pen-проектов, 5 языков интерфейса (UK, EN, PL, RU, KO) и защита редактора от автоперевода браузера.</li>
       </ul>
       <h3>Что планируется дальше</h3>
       <ul>
-        <li><strong>v1.8 (Камера и ввод)</strong> — полная поддержка расширений <strong>Video Sensing</strong> (живая веб-камера и движение в кадре) и <strong>Makey Makey</strong>.</li>
         <li><strong>v1.9 (Робототехника и датчики)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> и <strong>Go Direct Force &amp; Acceleration</strong> (компилятор/декомпилятор + Web Bluetooth в Chrome/Edge).</li>
         <li><strong>v1.10 (IDE и ассеты)</strong> — удаление, прослушивание и изменение порядка костюмов и звуков, автодополнение команд (Autocomplete) в редакторе кода.</li>
       </ul>
@@ -606,17 +620,17 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ru.js?v=1.7.0"></script>
+  <script defer src="../js/default-lang-ru.js?v=1.8.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.7.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.7.0"></script>
-  <script defer src="../js/compiler.js?v=1.7.0"></script>
-  <script defer src="../js/decompiler.js?v=1.7.0"></script>
-  <script defer src="../js/preview.js?v=1.7.0"></script>
-  <script defer src="../js/i18n.js?v=1.7.0"></script>
-  <script defer src="../js/inspector.js?v=1.7.0"></script>
-  <script defer src="../js/layout.js?v=1.7.0"></script>
-  <script defer src="../js/app.js?v=1.7.0"></script>
+  <script defer src="../js/messages.js?v=1.8.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.8.0"></script>
+  <script defer src="../js/compiler.js?v=1.8.0"></script>
+  <script defer src="../js/decompiler.js?v=1.8.0"></script>
+  <script defer src="../js/preview.js?v=1.8.0"></script>
+  <script defer src="../js/i18n.js?v=1.8.0"></script>
+  <script defer src="../js/inspector.js?v=1.8.0"></script>
+  <script defer src="../js/layout.js?v=1.8.0"></script>
+  <script defer src="../js/app.js?v=1.8.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

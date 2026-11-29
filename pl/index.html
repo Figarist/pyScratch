@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.7.0" />
+  <link rel="stylesheet" href="../style.css?v=1.8.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch wymaga JavaScript. Włącz JavaScript w ustawieniach przeglądarki i odśwież stronę.</div></noscript>
@@ -267,6 +267,8 @@
         <button type="button" class="category-item" data-category="music" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_music">Muzyka</span></button>
         <button type="button" class="category-item" data-category="text2speech" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_text2speech">Tekst na mowę</span></button>
         <button type="button" class="category-item" data-category="translate" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">Tłumacz</span></button>
+        <button type="button" class="category-item" data-category="videoSensing" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_videoSensing">Czujniki wideo</span></button>
+        <button type="button" class="category-item" data-category="makeymakey" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_makeymakey">Makey Makey</span></button>
           </nav>
 
           <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="Kliknij, aby wstawić polecenie w miejscu kursora">
@@ -444,6 +446,18 @@
           <button type="button" class="palette-chip reporter" data-insert="translate(&quot;hello&quot;, &quot;es&quot;)">translate(&quot;hello&quot;, &quot;es&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="language()">language()</button>
         </section>
+        <section class="flyout-group hidden" data-group="videoSensing" aria-labelledby="fh-videoSensing">
+          <h3 class="flyout-title" id="fh-videoSensing" data-l10n="cat_videoSensing">Czujniki wideo</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_video_motion_greater_than(10)\ndef on_video_motion():\n    say(&quot;Ruch!&quot;, 1)\n">@when_video_motion_greater_than(10)</button>
+          <button type="button" class="palette-chip reporter" data-insert="video_on(&quot;motion&quot;, &quot;this sprite&quot;)">video_on(&quot;motion&quot;, &quot;this sprite&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="video_toggle(&quot;on&quot;)">video_toggle(&quot;on&quot;)</button>
+          <button type="button" class="palette-chip" data-insert="set_video_transparency(50)">set_video_transparency(50)</button>
+        </section>
+        <section class="flyout-group hidden" data-group="makeymakey" aria-labelledby="fh-makeymakey">
+          <h3 class="flyout-title" id="fh-makeymakey" data-l10n="cat_makeymakey">Makey Makey</h3>
+          <button type="button" class="palette-chip hat" data-insert="@when_makey_key_pressed(&quot;SPACE&quot;)\ndef on_makey():\n    move(10)\n">@when_makey_key_pressed(&quot;SPACE&quot;)</button>
+          <button type="button" class="palette-chip hat" data-insert="@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)\ndef on_seq():\n    say(&quot;Kombo!&quot;, 1)\n">@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)</button>
+        </section>
           </div>
 
           <div class="code-col">
@@ -555,24 +569,24 @@
       <p>Karta „Inspektor (.sb3)” sprawdza projekt pod kątem limitów Scratcha (5 MB dla project.json i 10 MB na zasób) i pomaga usunąć nieużywane kostiumy oraz dźwięki.</p>
       <h2>Co potrafi kod Python</h2>
       <p>Kod to mały dialekt Pythona, w którym każda funkcja odpowiada blokowi Scratcha: <code>move(10)</code>, <code>say("Cześć!", 2)</code>, <code>if touching("edge"):</code>, <code>for i in range(10):</code>, <code>while True:</code> i tak dalej. Dekoratory takie jak <code>@when_flag_clicked</code> lub <code>@when_key_pressed("space")</code> stają się czapkami zdarzeń, <code>def</code> tworzy definicję w sekcji „Moje bloki” (<code>@warp</code> uruchamia ją bez odświeżania ekranu), <code>score = 0</code> to zmienna dla wszystkich duszków, a <code>self.hp = 100</code> to zmienna tylko dla tego duszka.</p>
-      <p>Obsługiwane są kategorie Ruch, Wygląd, Dźwięk, Zdarzenia, Kontrola, Czujniki, Wyrażenia, Zmienne i listy, Moje bloki i klony, a także rozszerzenia Pióro, Muzyka, Tekst na mowę oraz Tłumacz. Karta „Dokumentacja API” zawiera listę wszystkich poleceń, a dziewięć szablonów edukacyjnych (Pong, labirynt, kliker i inne) daje gotowe przykłady.</p>
+      <p>Obsługiwane są kategorie Ruch, Wygląd, Dźwięk, Zdarzenia, Kontrola, Czujniki, Wyrażenia, Zmienne i listy, Moje bloki i klony, a także rozszerzenia Pióro, Muzyka, Tekst na mowę, Tłumacz, Czujniki wideo oraz Makey Makey. Karta „Dokumentacja API” zawiera listę wszystkich poleceń, a dziewięć szablonów edukacyjnych (Pong, labirynt, kliker i inne) daje gotowe przykłady.</p>
       <h2>Uczciwe ograniczenia</h2>
       <ul>
         <li>To nie jest pełny Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-stringi, <code>**</code> oraz wyrażenie <code>a if b else c</code> nie są obsługiwane — kompilator od razu o tym poinformuje.</li>
-        <li>Skrypty z blokami rozszerzeń będących jeszcze w planach (np. Video Sensing, Makey Makey czy LEGO WeDo 2.0) pozostają w projekcie i są zapisywane bez zmian, ale w edytorze widać na razie tylko komentarz.</li>
+        <li>Skrypty z blokami rozszerzeń sprzętowych będących jeszcze w planach (np. LEGO WeDo 2.0, micro:bit czy EV3) pozostają w projekcie i są zapisywane bez zmian, ale w edytorze widać na razie tylko komentarz.</li>
         <li>Wbudowana scena to działający offline symulator Canvas 2D: <code>translate()</code> zwraca tekst bez zmian, ponieważ podgląd nie łączy się z internetem, a drobne różnice względem silnika WebGL Scratcha są możliwe. Ostateczny wynik zawsze sprawdzaj w Scratchu.</li>
         <li>Komunikaty o błędach kompilatora, etykiety drzewa bloków oraz komentarze generowane przez konwerter są dostępne w pięciu językach: ukraińskim, angielskim, polskim, rosyjskim i koreańskim.</li>
       </ul>
       <h2 id="roadmap">Historia aktualizacji i mapa drogowa</h2>
       <h3>Już dodano</h3>
       <ul>
+        <li><strong>v1.8.0</strong> — pełna obsługa rozszerzeń <strong>Video Sensing</strong> (kamera na żywo, optyczne wykrywanie ruchu i kierunku, przezroczystość warstwy wideo, <code>@when_video_motion_greater_than</code>) oraz <strong>Makey Makey</strong> (<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>).</li>
         <li><strong>v1.7.0</strong> — precyzyjne kolizje pikseli kostiumów (<code>touching()</code> i kliknięcia na scenie), obracany bounding-box z punktem obrotu dla <code>if_on_edge_bounce()</code>, efekty Canvas 2D <code>fisheye</code> i <code>whirl</code> oraz żywy mikrofon Web Audio dla <code>loudness()</code> i <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
         <li><strong>v1.6.0</strong> — pythoniczna składnia list i napisów (indeksowanie od 1: <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) oraz dwukierunkowe zachowywanie komentarzy bloków (<code>#</code> ↔ <code>target.comments</code>).</li>
         <li><strong>v1.5.0–1.5.2</strong> — dokładny model HSB/HSV dla Pióra, szybki synchroniczny <code>@warp</code> dla projektów 3D/Pióro, 5 języków interfejsu (UK, EN, PL, RU, KO) oraz ochrona edytora przed automatycznym tłumaczeniem przeglądarki.</li>
       </ul>
       <h3>Planowane dalej</h3>
       <ul>
-        <li><strong>v1.8 (Kamera i wejście)</strong> — pełna obsługa rozszerzeń <strong>Video Sensing</strong> (kamera na żywo i wykrywanie ruchu) oraz <strong>Makey Makey</strong>.</li>
         <li><strong>v1.9 (Robotyka i czujniki)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> i <strong>Go Direct Force &amp; Acceleration</strong> (kompilator/dekompilator + Web Bluetooth w Chrome/Edge).</li>
         <li><strong>v1.10 (IDE i zasoby)</strong> — usuwanie, odsłuch dźwięków i zmiana kolejności kostiumów oraz autouzupełnianie (Autocomplete) w edytorze kodu.</li>
       </ul>
@@ -606,17 +620,17 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-pl.js?v=1.7.0"></script>
+  <script defer src="../js/default-lang-pl.js?v=1.8.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.7.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.7.0"></script>
-  <script defer src="../js/compiler.js?v=1.7.0"></script>
-  <script defer src="../js/decompiler.js?v=1.7.0"></script>
-  <script defer src="../js/preview.js?v=1.7.0"></script>
-  <script defer src="../js/i18n.js?v=1.7.0"></script>
-  <script defer src="../js/inspector.js?v=1.7.0"></script>
-  <script defer src="../js/layout.js?v=1.7.0"></script>
-  <script defer src="../js/app.js?v=1.7.0"></script>
+  <script defer src="../js/messages.js?v=1.8.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.8.0"></script>
+  <script defer src="../js/compiler.js?v=1.8.0"></script>
+  <script defer src="../js/decompiler.js?v=1.8.0"></script>
+  <script defer src="../js/preview.js?v=1.8.0"></script>
+  <script defer src="../js/i18n.js?v=1.8.0"></script>
+  <script defer src="../js/inspector.js?v=1.8.0"></script>
+  <script defer src="../js/layout.js?v=1.8.0"></script>
+  <script defer src="../js/app.js?v=1.8.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

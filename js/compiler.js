@@ -71,7 +71,18 @@
     },
     currentMenu: { label: 'wl_currentMenu', values: ['YEAR', 'MONTH', 'DATE', 'DAYOFWEEK', 'HOUR', 'MINUTE', 'SECOND'] },
     greaterThan: { label: 'wl_greaterThan', values: ['LOUDNESS', 'TIMER'] },
-    ttsVoice: { label: 'wl_ttsVoice', values: ['ALTO', 'TENOR', 'SQUEAK', 'GIANT', 'KITTEN'] }
+    ttsVoice: { label: 'wl_ttsVoice', values: ['ALTO', 'TENOR', 'SQUEAK', 'GIANT', 'KITTEN'] },
+    videoAttribute: { label: 'wl_videoAttribute', values: ['motion', 'direction'] },
+    videoSubject: { label: 'wl_videoSubject', values: ['this sprite', 'Stage'] },
+    videoState: { label: 'wl_videoState', values: ['on', 'off', 'on-flipped'] },
+    makeyKey: { label: 'wl_makeyKey', values: ['SPACE', 'UP', 'DOWN', 'RIGHT', 'LEFT', 'w', 'a', 's', 'd', 'f', 'g'] },
+    makeySequence: {
+      label: 'wl_makeySequence',
+      values: [
+        'LEFT UP RIGHT', 'RIGHT UP LEFT', 'LEFT RIGHT', 'RIGHT LEFT', 'UP DOWN', 'DOWN UP',
+        'UP RIGHT DOWN LEFT', 'UP LEFT DOWN RIGHT', 'UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT'
+      ]
+    }
   };
   const SENSING_OF_PROPERTIES = [
     'x position', 'y position', 'direction', 'costume #', 'costume name', 'size', 'volume',
@@ -96,7 +107,9 @@
     pen: 'pen_',
     music: 'music_',
     text2speech: 'text2speech_',
-    translate: 'translate_'
+    translate: 'translate_',
+    videoSensing: 'videoSensing_',
+    makeymakey: 'makeymakey_'
   };
 
   // --- 1. TOKENIZER ---
@@ -1783,6 +1796,23 @@
             };
             return id;
           }
+          case 'video_on': {
+            const id = createBlock('videoSensing_videoOn', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = {
+              ATTRIBUTE: compileMenuOrExpr(a[0], 'videoSensing_menu_ATTRIBUTE', 'ATTRIBUTE', 'motion', id, (v) =>
+                checkChoice(v, 'videoAttribute', expr.line, (x) => x.trim().toLowerCase())
+              ),
+              SUBJECT: compileMenuOrExpr(a[1], 'videoSensing_menu_SUBJECT', 'SUBJECT', target.isStage ? 'Stage' : 'this sprite', id, (v) =>
+                checkChoice(v, 'videoSubject', expr.line, (x) => {
+                  const low = x.trim().toLowerCase();
+                  if (low === 'stage' || low === '_stage_') return 'Stage';
+                  if (low === 'this sprite') return 'this sprite';
+                  return x;
+                })
+              )
+            };
+            return id;
+          }
           case 'list_item':
           case 'local_list_item': {
             const listName = a[0] && a[0].value ? String(a[0].value) : 'list';
@@ -2059,7 +2089,8 @@
         rest: ['music_restForBeats', 'BEATS', 4],
         set_tempo: ['music_setTempo', 'TEMPO', 4],
         change_tempo: ['music_changeTempo', 'TEMPO', 4],
-        speak: ['text2speech_speakAndWait', 'WORDS', 10]
+        speak: ['text2speech_speakAndWait', 'WORDS', 10],
+        set_video_transparency: ['videoSensing_setVideoTransparency', 'TRANSPARENCY', 4]
       };
 
       if (mapSimple[stmt.name]) {
@@ -2402,6 +2433,14 @@
             LANGUAGE: compileMenuOrExpr(a[0], 'text2speech_menu_languages', 'languages', 'en', id)
           };
           return id;
+        case 'video_toggle':
+          blocks[id].opcode = 'videoSensing_videoToggle';
+          blocks[id].inputs = {
+            VIDEO_STATE: compileMenuOrExpr(a[0], 'videoSensing_menu_VIDEO_STATE', 'VIDEO_STATE', 'on', id, (v) =>
+              checkChoice(v, 'videoState', stmt.line, (x) => x.trim().toLowerCase())
+            )
+          };
+          return id;
         case 'list_add':
         case 'local_list_add': {
           const listName = a[0] && a[0].value ? String(a[0].value) : 'list';
@@ -2636,6 +2675,35 @@
           throw new CompileError(tr('err_cloned_stage', { line: h.line }), h.line);
         }
         hatId = createBlock('control_start_as_clone', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+      } else if (h.decorator === 'when_video_motion_greater_than') {
+        hatId = createBlock('videoSensing_whenMotionGreaterThan', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          REFERENCE: compileInput(h.decArgs[0] || { type: 'Number', value: 10, line: h.line }, hatId, 4)
+        };
+      } else if (h.decorator === 'when_makey_key_pressed') {
+        const normMakeyKey = (x) => {
+          const s = String(x).trim().toLowerCase();
+          if (s === 'space') return 'SPACE';
+          if (s === 'up' || s === 'up arrow') return 'UP';
+          if (s === 'down' || s === 'down arrow') return 'DOWN';
+          if (s === 'left' || s === 'left arrow') return 'LEFT';
+          if (s === 'right' || s === 'right arrow') return 'RIGHT';
+          if (/^[wasdfg]$/.test(s)) return s;
+          return x;
+        };
+        hatId = createBlock('makeymakey_whenMakeyKeyPressed', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          KEY: compileMenuOrExpr(h.decArgs[0], 'makeymakey_menu_KEY', 'KEY', 'SPACE', hatId, (v) =>
+            checkChoice(v, 'makeyKey', h.line, normMakeyKey)
+          )
+        };
+      } else if (h.decorator === 'when_makey_sequence_pressed') {
+        hatId = createBlock('makeymakey_whenCodePressed', null, {}, {}, { topLevel: true, x: 40, y: yOffset, line: h.line });
+        blocks[hatId].inputs = {
+          SEQUENCE: compileMenuOrExpr(h.decArgs[0], 'makeymakey_menu_SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT', hatId, (v) =>
+            checkChoice(v, 'makeySequence', h.line, (x) => String(x).trim().replace(/\s+/g, ' ').toUpperCase())
+          )
+        };
       } else {
         throw new CompileError(tr('err_unknown_decorator', { decorator: h.decorator, line: h.line }), h.line);
       }

@@ -5,6 +5,19 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.8.0] - 2026-11-29
+
+### Added
+- **Video Sensing Extension (`videoSensing_*` across `compiler.js`, `decompiler.js`, `messages.js`, `preview.js`, IDE & 5 locales)**:
+  - Added `@when_video_motion_greater_than(threshold)` (`videoSensing_whenMotionGreaterThan`), `video_on(attribute, subject)` (`videoSensing_videoOn` + `videoSensing_menu_ATTRIBUTE` / `videoSensing_menu_SUBJECT`), `video_toggle(state)` (`videoSensing_videoToggle` + `videoSensing_menu_VIDEO_STATE`), and `set_video_transparency(val)` (`videoSensing_setVideoTransparency`) with strict whitelist validation and automatic `"videoSensing"` extension bookkeeping.
+  - Added lazy webcam capture (`getUserMedia({ video: true })`), Lucas-Kanade optical motion & direction detection (`computeVideoMotion`), transparent/flipped video layer rendering in `StagePreview.render()` (zero overhead when camera is off), and clean track release on `video_toggle("off")`, `reset()`, `stop("all")`, and late-resolving promises (`_videoEpoch`).
+- **Makey Makey Extension (`makeymakey_*` across `compiler.js`, `decompiler.js`, `messages.js`, `preview.js`, IDE & 5 locales)**:
+  - Added `@when_makey_key_pressed(key)` (`makeymakey_whenMakeyKeyPressed` + `makeymakey_menu_KEY`) and `@when_makey_sequence_pressed(sequence)` (`makeymakey_whenCodePressed` + `makeymakey_menu_SEQUENCE`) with Scratch 3.0 whitelist validation, automatic `"makeymakey"` extension bookkeeping, key-repeat guard, and 3-second key-sequence history matching (`normalizeMakeyRuntimeKey`, `matchMakeySequence`).
+- **IDE Palette, API Reference, 5-Locale i18n & Roadmap (`index.html`, `en/`, `pl/`, `ru/`, `ko/`, `js/i18n.js`, `js/layout.js`, `js/app.js`, `style.css`)**:
+  - Added `videoSensing` and `makeymakey` categories, 6 palette chips with 5-locale tooltips, API Reference rows (`doc_56`–`doc_58`), updated `#roadmap` & Honest Limits across all 5 HTML pages, and synced all 4 version points + `?v=1.8.0`.
+- **Tests (`test/test_roundtrip.js`)**:
+  - Updated Suite 13 unsupported raw-script examples to `wedo2_*` / `ev3_*` and added Suite 20 covering Video Sensing & Makey Makey compilation, idempotent decompilation, whitelists, 5-locale `formatBlock`, optical motion & direction, lazy webcam cleanup/late-resolve guard, and Makey key/sequence runtime.
+
 ## [1.7.0] - 2026-11-29
 
 ### Added

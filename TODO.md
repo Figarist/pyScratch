@@ -198,10 +198,11 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 
 ---
 
-## 10. Custom Procedures (`procedures_*`) & Extensions (`pen_*`, `music_*`, `text2speech_*`, `translate_*`)
+## 10. Custom Procedures (`procedures_*`) & Extensions (`pen_*`, `music_*`, `text2speech_*`, `translate_*`, `videoSensing_*`, `makeymakey_*`)
 
 - [x] **Custom procedures (`def name(params):` and procedure calls)**: `procedures_definition`, `procedures_prototype`, `procedures_call`, `argument_reporter_string_number` (`%s`), and typed boolean parameters (`flag: bool` -> `argument_reporter_boolean`, `%b`, `v1.2.0`) across `compiler.js`, `decompiler.js`, and `preview.js`.
 - [x] **Pen, Music, Text to Speech & Translate extensions**: `pen_*`, `music_*`, `text2speech_*`, and `translate_*` across `compiler.js`, `decompiler.js`, and `preview.js` with automatic `projectJson.extensions` bookkeeping (`v1.2.0`; offline `translate()` returns original text without network calls).
+- [x] **Video Sensing & Makey Makey extensions (`v1.8.0` — Wave D)**: `videoSensing_*` (`@when_video_motion_greater_than`, `video_on`, `video_toggle`, `set_video_transparency` with lazy webcam `getUserMedia`, Lucas-Kanade optical flow motion/direction, stage video layer transparency, and strict track cleanup) and `makeymakey_*` (`@when_makey_key_pressed`, `@when_makey_sequence_pressed` with 3-second key-sequence ring buffer) across all 4 layers.
 - [x] **`@warp` decorator on `def` for "Run without screen refresh"**:
   - `@warp` in `js/compiler.js` sets `mutation.warp = "true"` on `procedures_prototype` and `procedures_call`; `decompileTarget` in `js/decompiler.js` emits `@warp`; `StagePreview` (`js/preview.js`) executes `@warp` bodies synchronously without 16ms frame yields (with a 500ms cooperative safety yield).
 - [x] **Full HSV/transparency simulation for `set_pen_param` / `change_pen_param` on the Canvas 2D Pen layer**:
@@ -235,9 +236,6 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 
 ## 12. Remaining Open Parity & UX Items
 
-- **Wave D (`v1.8.0`) — Camera & Input Extensions**:
-  - **Video Sensing** (`videoSensing_*`: live webcam `getUserMedia({ video: true })`, motion detection, video transparency, `@when_video_motion_greater_than`).
-  - **Makey Makey** (`makeymakey_*`: key & sequence hat blocks).
 - **Wave E (`v1.9.0`) — Robotics & Hardware Extensions**:
   - **LEGO WeDo 2.0** (`wedo2_*`), **micro:bit**, **LEGO MINDSTORMS EV3**, **LEGO BOOST**, and **Go Direct Force & Acceleration** (compiler/decompiler + Web Bluetooth bridge in Chrome/Edge).
 - **Wave C (`v1.10.0`) — IDE UX & Asset Manager**:

@@ -65,7 +65,8 @@
     'current_time', 'attribute_of', 'key_pressed', 'touching', 'touching_color',
     'color_is_touching_color', 'distance_to', 'random', 'join', 'letter_of', 'length_of',
     'len', 'contains', 'round_num', 'round', 'math_op', 'abs', 'floor', 'ceil', 'ceiling',
-    'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'pow10'
+    'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'pow10',
+    'video_on', 'video_toggle', 'set_video_transparency'
   ]);
 
   function createBlockReader(blocks, target = null, stageTarget = null, onUnknown = null) {
@@ -457,6 +458,8 @@
           return 'language()';
         case 'translate_getTranslate':
           return `translate(${readInput(b, 'WORDS')}, ${readMenuOrExpr(b, 'LANGUAGE', 'languages', 'en')})`;
+        case 'videoSensing_videoOn':
+          return `video_on(${readMenuOrExpr(b, 'ATTRIBUTE', 'ATTRIBUTE', 'motion')}, ${readMenuOrExpr(b, 'SUBJECT', 'SUBJECT', 'this sprite')})`;
         case 'data_itemoflist': {
           const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
           if (canUsePythonicList(listName, listId, false)) {
@@ -860,6 +863,12 @@
           case 'text2speech_setLanguage':
             lines.push(`${pad}set_language(${readMenuOrExpr(b, 'LANGUAGE', 'languages', 'en')})`);
             break;
+          case 'videoSensing_videoToggle':
+            lines.push(`${pad}video_toggle(${readMenuOrExpr(b, 'VIDEO_STATE', 'VIDEO_STATE', 'on')})`);
+            break;
+          case 'videoSensing_setVideoTransparency':
+            lines.push(`${pad}set_video_transparency(${readInput(b, 'TRANSPARENCY')})`);
+            break;
 
           case 'sensing_askandwait':
             lines.push(`${pad}ask(${readInput(b, 'QUESTION')})`);
@@ -1126,6 +1135,22 @@
       } else if (hat.opcode === 'control_start_as_clone') {
         dec = '@when_cloned';
         fnName = `on_clone_${handlerIndex}`;
+      } else if (hat.opcode === 'videoSensing_whenMotionGreaterThan') {
+        const val = readInput(hat, 'REFERENCE');
+        dec = `@when_video_motion_greater_than(${val})`;
+        fnName = `on_video_motion_${handlerIndex}`;
+      } else if (hat.opcode === 'makeymakey_whenMakeyKeyPressed') {
+        const keyExpr = readMenuOrExpr(hat, 'KEY', 'KEY', 'SPACE');
+        let keyName = 'space';
+        try {
+          keyName = String(JSON.parse(keyExpr));
+        } catch (_) {}
+        dec = `@when_makey_key_pressed(${keyExpr})`;
+        fnName = `on_makey_${sanitizeIdent(keyName)}`;
+      } else if (hat.opcode === 'makeymakey_whenCodePressed') {
+        const seqExpr = readMenuOrExpr(hat, 'SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT');
+        dec = `@when_makey_sequence_pressed(${seqExpr})`;
+        fnName = `on_makey_seq_${handlerIndex}`;
       } else {
         // Not a hat the DSL knows (unknown event hat or a loose block stack): keep it verbatim on recompile
         markUnknown(hat.opcode);
@@ -1157,6 +1182,8 @@
     else if (b.opcode.startsWith('music_') || b.opcode === 'note') category = 'music';
     else if (b.opcode.startsWith('text2speech_')) category = 'text2speech';
     else if (b.opcode.startsWith('translate_')) category = 'translate';
+    else if (b.opcode.startsWith('videoSensing_')) category = 'videoSensing';
+    else if (b.opcode.startsWith('makeymakey_')) category = 'makeymakey';
     else if (b.opcode.startsWith('control_')) category = 'control';
     else if (b.opcode.startsWith('sensing_')) category = 'sensing';
     else if (b.opcode.startsWith('operator_')) category = 'operators';
@@ -1233,6 +1260,24 @@
         break;
       case 'translate_getViewerLanguage':
         label = tr('blk_viewer_language');
+        break;
+      case 'videoSensing_whenMotionGreaterThan':
+        label = tr('blk_when_video_motion', { value: readInput(b, 'REFERENCE') });
+        break;
+      case 'videoSensing_videoOn':
+        label = tr('blk_video_on', { attribute: readMenuOrExpr(b, 'ATTRIBUTE', 'ATTRIBUTE', 'motion'), subject: readMenuOrExpr(b, 'SUBJECT', 'SUBJECT', 'this sprite') });
+        break;
+      case 'videoSensing_videoToggle':
+        label = tr('blk_video_toggle', { state: readMenuOrExpr(b, 'VIDEO_STATE', 'VIDEO_STATE', 'on') });
+        break;
+      case 'videoSensing_setVideoTransparency':
+        label = tr('blk_video_transparency', { value: readInput(b, 'TRANSPARENCY') });
+        break;
+      case 'makeymakey_whenMakeyKeyPressed':
+        label = tr('blk_when_makey_key', { key: readMenuOrExpr(b, 'KEY', 'KEY', 'SPACE') });
+        break;
+      case 'makeymakey_whenCodePressed':
+        label = tr('blk_when_makey_sequence', { sequence: readMenuOrExpr(b, 'SEQUENCE', 'SEQUENCE', 'LEFT UP RIGHT') });
         break;
       case 'procedures_definition': {
         const protoId = b.inputs && b.inputs.custom_block ? b.inputs.custom_block[1] : null;
