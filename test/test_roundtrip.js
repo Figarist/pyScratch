@@ -1772,7 +1772,223 @@ def main():
     }
   }
 
-  console.log('ALL 16 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 17. Testing v1.5.0 3D/Pen Parity, Scratch Math, Fast @warp & Supernova 3D Regressions ---');
+  {
+    // 17.1 Exact Scratch 3.0 HSB/HSV Pen color model (brightness=100 must NOT wash out to white!)
+    const orange = StagePreview.hsbToCssRgba(14 * 3.6, 95, 100, 1);
+    assert.strictEqual(orange, 'rgba(255, 216, 13, 1)', `HSB(50.4, 95, 100) must be golden-orange, got ${orange}`);
+    const flare = StagePreview.hsbToCssRgba(8 * 3.6, 95, 100, 1);
+    assert.strictEqual(flare, 'rgba(255, 129, 13, 1)', `HSB(28.8, 95, 100) must be vivid orange, got ${flare}`);
+    const halfBright = StagePreview.hsbToCssRgba(0, 100, 50, 1);
+    assert.strictEqual(halfBright, 'rgba(128, 0, 0, 1)', `HSB(0, 100, 50) must be dark red, got ${halfBright}`);
+
+    // 17.2 pen_down() circular dot via arc()+fill(), hidden pen_stamp(), penSize clamp 1..1200, numeric RGB/ARGB
+    let arcCalls = 0;
+    let lastArcRadius = 0;
+    let lastFillStyle = '';
+    let stampDraws = 0;
+    const penMockCtx = {
+      ...mockCtx,
+      arc(x, y, r) {
+        arcCalls++;
+        lastArcRadius = r;
+        lastFillStyle = this.fillStyle;
+      },
+      fill() {
+        stampDraws++;
+      }
+    };
+    const prevDoc = global.document;
+    global.document = {
+      createElement: () => ({ width: 480, height: 360, getContext: () => penMockCtx })
+    };
+    try {
+      const simPen = new StagePreview({ width: 480, height: 360, getContext: () => penMockCtx });
+      await simPen.runAst(parse(tokenize(`
+@when_flag_clicked
+def main():
+    hide()
+    set_pen_param("color", 14)
+    set_pen_param("saturation", 95)
+    set_pen_param("brightness", 100)
+    set_pen_param("transparency", 0)
+    set_pen_size(200)
+    goto(10, 20)
+    pen_down()
+    pen_up()
+    pen_stamp()
+    set_pen_size(5000)
+    set_pen_color(16744448)
+`)));
+      assert.strictEqual(arcCalls, 1, 'pen_down() must draw circular dot via arc()');
+      assert.strictEqual(lastArcRadius, 100, 'pen_down() arc radius must be penSize / 2');
+      assert.strictEqual(lastFillStyle, 'rgba(255, 216, 13, 1)', 'pen_down() dot must use HSB golden-orange');
+      assert(stampDraws >= 2, 'pen_stamp() must draw even while sprite is hidden');
+      assert.strictEqual(simPen.sprite.penSize, 1200, 'set_pen_size must clamp to 1200');
+      assert.strictEqual(simPen.sprite.penColor, 'rgba(255, 128, 0, 1)', 'numeric 24-bit RGB 0xFF8000 must parse to orange');
+
+      // 32-bit ARGB color
+      await simPen.runAst(parse(tokenize('@when_flag_clicked\ndef main():\n    set_pen_color(2164195328)\n')));
+      assert(simPen.sprite.penColor.startsWith('rgba(255, 0, 0, 0.50'), `numeric 32-bit ARGB must preserve alpha, got ${simPen.sprite.penColor}`);
+
+      // 17.3 Supernova 3D synthetic stress test: repeat 2100 with user var i += 2 under @warp
+      arcCalls = 0;
+      const snProj = createDefaultProject();
+      const snStage = snProj.projectJson.targets[0];
+      const snSprite = snProj.projectJson.targets[1];
+      snStage.variables.v_camz = ['Cam Z', 30];
+      snStage.variables.v_i = ['i', 0];
+      snProj.projectJson.monitors = [{ id: 'v_camz', mode: 'default', opcode: 'data_variable', params: { VARIABLE: 'Cam Z' }, spriteName: null, visible: true, x: 5, y: 5 }];
+      snSprite.blocks = {
+        def1: { opcode: 'procedures_definition', next: 'set_i', parent: null, inputs: { custom_block: [1, 'proto1'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 0 },
+        proto1: {
+          opcode: 'procedures_prototype', next: null, parent: 'def1', inputs: {}, fields: {}, shadow: true, topLevel: false,
+          mutation: { tagName: 'mutation', children: [], proccode: 'render_sphere', argumentids: '[]', argumentnames: '[]', argumentdefaults: '[]', warp: 'true' }
+        },
+        set_i: { opcode: 'data_setvariableto', next: 'rep1', parent: 'def1', inputs: { VALUE: [1, [4, '-1']] }, fields: { VARIABLE: ['i', 'v_i'] }, shadow: false, topLevel: false },
+        rep1: { opcode: 'control_repeat', next: 'set_cz', parent: 'set_i', inputs: { TIMES: [1, [6, '2100']], SUBSTACK: [2, 'chg_i'] }, fields: {}, shadow: false, topLevel: false },
+        chg_i: { opcode: 'data_changevariableby', next: 'pd1', parent: 'rep1', inputs: { VALUE: [1, [4, '2']] }, fields: { VARIABLE: ['i', 'v_i'] }, shadow: false, topLevel: false },
+        pd1: { opcode: 'pen_penDown', next: 'pu1', parent: 'chg_i', inputs: {}, fields: {}, shadow: false, topLevel: false },
+        pu1: { opcode: 'pen_penUp', next: null, parent: 'pd1', inputs: {}, fields: {}, shadow: false, topLevel: false },
+        set_cz: { opcode: 'data_changevariableby', next: null, parent: 'rep1', inputs: { VALUE: [1, [4, '5']] }, fields: { VARIABLE: ['Cam Z', 'v_camz'] }, shadow: false, topLevel: false },
+        hat1: { opcode: 'event_whenflagclicked', next: 'call1', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 0, y: 200 },
+        call1: {
+          opcode: 'procedures_call', next: null, parent: 'hat1', inputs: {}, fields: {}, shadow: false, topLevel: false,
+          mutation: { tagName: 'mutation', children: [], proccode: 'render_sphere', argumentids: '[]', warp: 'true' }
+        }
+      };
+
+      const snDec = decompileTarget(snSprite, snStage);
+      assert(snDec.includes('for _ in range(2100):'), `Plain control_repeat must decompile to for _ in range(2100), got:\n${snDec}`);
+      assert(snDec.includes('Cam_Z += 5'), 'Spaced variable "Cam Z" must decompile to Cam_Z');
+
+      // Recompile must NOT create a duplicate "Cam_Z" variable and must preserve "Cam Z" monitor
+      const snRecompiled = compileToScratch(snDec, snSprite, snStage, snProj.projectJson);
+      const snVarNames = Object.values(snStage.variables).map((v) => v[0]);
+      assert(snVarNames.includes('Cam Z') && !snVarNames.includes('Cam_Z'), `Must reuse "Cam Z" without creating duplicate "Cam_Z", got ${snVarNames}`);
+      assert(snProj.projectJson.monitors.some((m) => m.params && m.params.VARIABLE === 'Cam Z'), 'Monitor for "Cam Z" must survive recompile');
+
+      // Execute the 2100-iteration @warp loop in StagePreview and verify speed + state
+      const simSn = new StagePreview({ width: 480, height: 360, getContext: () => penMockCtx });
+      const t0 = Date.now();
+      await simSn.runProject(new Map([[1, snRecompiled.ast]]), snProj.projectJson, snProj.assetsMap);
+      const dt = Date.now() - t0;
+      assert.strictEqual(simSn.vars.i, 4199, `User variable i must reach -1 + 2100*2 = 4199 without shadowing, got ${simSn.vars.i}`);
+      assert.strictEqual(simSn.vars['Cam Z'], 35, `Sanitized Cam_Z must update original "Cam Z" from 30 to 35, got ${simSn.vars['Cam Z']}`);
+      assert.strictEqual(arcCalls, 2100, `All 2100 pen_down dots must render via arc(), got ${arcCalls}`);
+      assert(dt < 400, `Synchronous @warp 2100-iter loop must run fast (<400ms, actual ${dt}ms)`);
+      simSn.reset();
+    } finally {
+      global.document = prevDoc;
+    }
+
+    // 17.4 list_contents, double-minus, legacy Pen opcodes, proccode collisions
+    {
+      const p17 = createDefaultProject();
+      const sStage = p17.projectJson.targets[0];
+      const sSprite = p17.projectJson.targets[1];
+      sStage.lists.l_chars = ['chars', ['a', 'b', 'c']];
+      sStage.lists.l_words = ['words', ['hi', 'there']];
+      sSprite.blocks = {
+        hat: { opcode: 'event_whenflagclicked', next: 's1', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 0, y: 0 },
+        s1: { opcode: 'looks_say', next: 's2', parent: 'hat', inputs: { MESSAGE: [3, [13, 'chars', 'l_chars'], [10, '']] }, fields: {}, shadow: false, topLevel: false },
+        s2: { opcode: 'looks_say', next: 's3', parent: 's1', inputs: { MESSAGE: [3, 'sub_dbl', [10, '']] }, fields: {}, shadow: false, topLevel: false },
+        sub_dbl: { opcode: 'operator_subtract', next: null, parent: 's2', inputs: { NUM1: [1, [4, '0']], NUM2: [1, [4, '-5']] }, fields: {}, shadow: false, topLevel: false },
+        s3: { opcode: 'pen_setPenHueToNumber', next: 's4', parent: 's2', inputs: { HUE: [1, [4, '20']] }, fields: {}, shadow: false, topLevel: false },
+        s4: { opcode: 'pen_changePenShadeBy', next: 'c1', parent: 's3', inputs: { SHADE: [1, [4, '10']] }, fields: {}, shadow: false, topLevel: false },
+        c1: { opcode: 'procedures_call', next: 'c2', parent: 's4', inputs: { a1: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false, mutation: { proccode: 'draw %s line', argumentids: '["a1"]', warp: 'false' } },
+        c2: { opcode: 'procedures_call', next: null, parent: 'c1', inputs: { a2: [1, [4, '2']] }, fields: {}, shadow: false, topLevel: false, mutation: { proccode: 'draw %s tri', argumentids: '["a2"]', warp: 'false' } },
+        d1: { opcode: 'procedures_definition', next: null, parent: null, inputs: { custom_block: [1, 'p1'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 200 },
+        p1: { opcode: 'procedures_prototype', next: null, parent: 'd1', inputs: {}, fields: {}, shadow: true, topLevel: false, mutation: { proccode: 'draw %s line', argumentids: '["a1"]', argumentnames: '["x"]', argumentdefaults: '[""]', warp: 'false' } },
+        d2: { opcode: 'procedures_definition', next: null, parent: null, inputs: { custom_block: [1, 'p2'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 300 },
+        p2: { opcode: 'procedures_prototype', next: null, parent: 'd2', inputs: {}, fields: {}, shadow: true, topLevel: false, mutation: { proccode: 'draw %s tri', argumentids: '["a2"]', argumentnames: '["y"]', argumentdefaults: '[""]', warp: 'false' } }
+      };
+      const dec17 = decompileTarget(sSprite, sStage);
+      assert(dec17.includes('say(list_contents("chars"))'), 'Type 13 list reporter must decompile to list_contents(...)');
+      assert(dec17.includes('say(-(-5))') && !dec17.includes('--5'), '0 - (-5) must decompile as -(-5), not --5');
+      assert(dec17.includes('set_pen_param("color", (20 / 2))'), 'Legacy pen_setPenHueToNumber must map to set_pen_param with /2 hue conversion');
+      assert(dec17.includes('change_pen_param("brightness", 10)'), 'Legacy pen_changePenShadeBy must map to change_pen_param');
+      assert(dec17.includes('def draw(x):') && dec17.includes('def draw_2(y):'), 'Colliding procedures must get unique names');
+      assert(dec17.includes('draw(1)') && dec17.includes('draw_2(2)'), 'Calls to colliding proccodes must resolve to distinct defs');
+      compileToScratch(dec17, sSprite, sStage, p17.projectJson);
+
+      const simL = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simL.runAst(parse(tokenize(`
+@when_flag_clicked
+def main():
+    list_add("c", "x")
+    list_add("c", "y")
+    list_add("w", "hello")
+    list_add("w", "world")
+    s_chars = list_contents("c")
+    s_words = list_contents("w")
+`)));
+      assert.strictEqual(simL.vars.s_chars, 'xy', 'list_contents of single-char strings joins without spaces');
+      assert.strictEqual(simL.vars.s_words, 'hello world', 'list_contents of multi-char strings joins with spaces');
+    }
+
+    // 17.5 Scientific notation, stop("other scripts in stage"), punctuation keys, Scratch math & dynamic set_size
+    {
+      const pMath = createDefaultProject();
+      const mStage = pMath.projectJson.targets[0];
+      compileToScratch(`
+@when_flag_clicked
+def main():
+    eps = 1e-7
+    big = 2.5E+3
+    k = key_pressed("-")
+    stop("other scripts in stage")
+`, mStage, mStage, pMath.projectJson);
+      const stopB = Object.values(mStage.blocks).find((b) => b.opcode === 'control_stop');
+      assert(stopB && stopB.fields.STOP_OPTION[0] === 'other scripts in stage' && stopB.mutation.hasnext === 'true');
+
+      const simM = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simM.runAst(parse(tokenize(`
+@when_flag_clicked
+def main():
+    m1 = -1 % 360
+    m2 = 1 % -360
+    d_inf = 1 / 0
+    d_ninf = -1 / 0
+    d_nan = 0 / 0
+    s1 = sin(1)
+    t90 = tan(90)
+    t270 = tan(270)
+    eps = 1e-7
+    goto(12.34, -56.78)
+    rx = x_position()
+    ry = y_position()
+`)));
+      assert.strictEqual(simM.vars.m1, 359, 'Euclidean mod: -1 % 360 == 359');
+      assert.strictEqual(simM.vars.m2, -359, 'Euclidean mod: 1 % -360 == -359');
+      assert.strictEqual(simM.vars.d_inf, Infinity, '1 / 0 == Infinity');
+      assert.strictEqual(simM.vars.d_ninf, -Infinity, '-1 / 0 == -Infinity');
+      assert(Number.isNaN(simM.vars.d_nan), '0 / 0 == NaN');
+      assert(Math.abs(simM.vars.s1 - 0.0174524064) < 1e-9, `sin(1) must have 10-decimal precision, got ${simM.vars.s1}`);
+      assert.strictEqual(simM.vars.t90, Infinity, 'tan(90) == Infinity');
+      assert.strictEqual(simM.vars.t270, -Infinity, 'tan(270) == -Infinity');
+      assert.strictEqual(simM.vars.eps, 1e-7, 'scientific notation 1e-7 must evaluate accurately');
+      assert.strictEqual(simM.vars.rx, 12.34, 'x_position() must preserve floating-point precision');
+      assert.strictEqual(simM.vars.ry, -56.78, 'y_position() must preserve floating-point precision');
+
+      // Dynamic set_size with 0x0 costume trick (used in 3D/scrolling Scratch projects)
+      simM.imageCache.set('empty.svg', { complete: true, naturalWidth: 0, naturalHeight: 0 });
+      simM.sprite.costumes = [{ name: 'blank', md5ext: 'empty.svg', dataFormat: 'svg' }];
+      simM.sprite.currentCostume = 0;
+      const clamped = simM._clampActorSize(simM.sprite, 2000);
+      assert.strictEqual(clamped, 2000, '0x0 costume must allow set_size(2000) without 500% cap');
+    }
+
+    // 17.6 All 5 locale HTML pages protect editor and command palette with translate="no" / notranslate
+    for (const rel of ['index.html', 'en/index.html', 'ru/index.html', 'pl/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      assert(/<div[^>]*id="quick-palette"[^>]*translate="no"/.test(html), `${rel} #quick-palette must have translate="no"`);
+      assert(/<div[^>]*class="editor-wrap notranslate"[^>]*translate="no"/.test(html), `${rel} .editor-wrap must have notranslate + translate="no"`);
+      assert(/<textarea[^>]*id="code-editor"[^>]*translate="no"/.test(html), `${rel} #code-editor must have translate="no"`);
+    }
+  }
+
+  console.log('ALL 17 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

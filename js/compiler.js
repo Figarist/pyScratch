@@ -57,14 +57,14 @@
   // --- Whitelists of Scratch field values (checked at compile time) ---
   const KEY_OPTIONS = new Set([
     'space', 'up arrow', 'down arrow', 'left arrow', 'right arrow', 'enter', 'any',
-    ...'abcdefghijklmnopqrstuvwxyz0123456789'.split('')
+    ...'abcdefghijklmnopqrstuvwxyz0123456789-=,./;\'[]\\`'.split('')
   ]);
   const FIELD_WHITELISTS = {
     looksEffect: { label: 'wl_looksEffect', values: ['COLOR', 'FISHEYE', 'WHIRL', 'PIXELATE', 'MOSAIC', 'BRIGHTNESS', 'GHOST'] },
     soundEffect: { label: 'wl_soundEffect', values: ['PITCH', 'PAN'] },
     rotationStyle: { label: 'wl_rotationStyle', values: ['left-right', "don't rotate", 'all around'] },
     dragMode: { label: 'wl_dragMode', values: ['draggable', 'not draggable'] },
-    stopOption: { label: 'wl_stopOption', values: ['all', 'this script', 'other scripts in sprite'] },
+    stopOption: { label: 'wl_stopOption', values: ['all', 'this script', 'other scripts in sprite', 'other scripts in stage'] },
     mathOp: {
       label: 'wl_mathOp',
       values: ['abs', 'floor', 'ceiling', 'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'e ^', '10 ^']
@@ -233,7 +233,7 @@
           continue;
         }
 
-        // Numbers
+        // Numbers (including scientific notation like 1e-7 or 2.5E+3)
         if (/[0-9]/.test(ch)) {
           let numStr = '';
           let dotCount = 0;
@@ -243,6 +243,17 @@
               throw new CompileError(tr('err_number_dots', { line: lineNum }), lineNum, col);
             }
             numStr += rawLine[pos++];
+          }
+          if (pos < rawLine.length && (rawLine[pos] === 'e' || rawLine[pos] === 'E')) {
+            let expPos = pos + 1;
+            if (expPos < rawLine.length && (rawLine[expPos] === '+' || rawLine[expPos] === '-')) expPos++;
+            if (expPos < rawLine.length && /[0-9]/.test(rawLine[expPos])) {
+              numStr += rawLine.slice(pos, expPos);
+              pos = expPos;
+              while (pos < rawLine.length && /[0-9]/.test(rawLine[pos])) {
+                numStr += rawLine[pos++];
+              }
+            }
           }
           tokens.push({ type: 'NUMBER', value: parseFloat(numStr), raw: numStr, line: lineNum, col });
           continue;
@@ -763,7 +774,7 @@
       const tok = peek();
       if (tok.type === 'NUMBER') {
         next();
-        return { type: 'Number', value: tok.value, raw: tok.raw, isFloat: String(tok.raw || '').includes('.'), line: tok.line };
+        return { type: 'Number', value: tok.value, raw: tok.raw, isFloat: /[eE.]/.test(String(tok.raw || '')), line: tok.line };
       }
       if (tok.type === 'STRING') {
         next();
@@ -928,6 +939,25 @@
     const usedBroadcastIds = new Set();
     let currentLine = null; // line of the statement being compiled (for diagnostics raised deep inside helpers)
     let stmtTailId = null; // last block id of a statement that expands to several top-level blocks
+    const varCanonicalName = {}; // varId -> original Scratch variable name (preserves spaces/symbols like "Cam Z")
+
+    const PY_RESERVED_MATCH = new Set([
+      'def', 'for', 'in', 'while', 'if', 'elif', 'else', 'pass',
+      'and', 'or', 'not', 'True', 'False', 'self', 'range'
+    ]);
+    function sanitizeVarForMatch(raw) {
+      const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9_\u0400-\u04FF]/g, '_');
+      if (!cleaned) return 'var';
+      const safe = /^[0-9]/.test(cleaned) ? '_' + cleaned : cleaned;
+      return PY_RESERVED_MATCH.has(safe) ? `${safe}_var` : safe;
+    }
+    function findVarEntry(varsObj, name) {
+      const entries = Object.entries(varsObj || {});
+      return entries.find(([, v]) => v && v[0] === name) || entries.find(([, v]) => v && sanitizeVarForMatch(v[0]) === name) || null;
+    }
+    function getVarDisplayName(varId, fallback) {
+      return varCanonicalName[varId] !== undefined ? varCanonicalName[varId] : fallback;
+    }
 
     function ensureLocalVar(name) {
       const host = target.isStage ? globalHost : target;
@@ -935,10 +965,18 @@
         usedLocalVarIds.add(localVariables[name]);
         return localVariables[name];
       }
+      const localMatch = findVarEntry(host.variables, name);
+      if (localMatch) {
+        localVariables[name] = localMatch[0];
+        varCanonicalName[localMatch[0]] = localMatch[1][0];
+        if (prevOwned.localVars.has(localMatch[0])) nextOwned.localVars.add(localMatch[0]);
+        usedLocalVarIds.add(localMatch[0]);
+        return localMatch[0];
+      }
       if (!target.isStage) {
-        // A sprite-local variable must not share its name with a global (Stage) variable
+        // A newly declared sprite-local variable must not share its name with a global (Stage) variable
         const clash = Object.entries(globalHost.variables || {}).find(
-          ([gid, v]) => v[0] === name && !prevOwned.globalVars.has(gid)
+          ([gid, v]) => v && (v[0] === name || sanitizeVarForMatch(v[0]) === name) && !prevOwned.globalVars.has(gid)
         );
         if (clash) {
           throw new CompileError(
@@ -947,15 +985,9 @@
           );
         }
       }
-      const localMatch = Object.entries(host.variables || {}).find(([, v]) => v[0] === name);
-      if (localMatch) {
-        localVariables[name] = localMatch[0];
-        if (prevOwned.localVars.has(localMatch[0])) nextOwned.localVars.add(localMatch[0]);
-        usedLocalVarIds.add(localMatch[0]);
-        return localMatch[0];
-      }
       const varId = (target.isStage ? 'v_' : 'lv_') + name + '_' + idCounter++;
       localVariables[name] = varId;
+      varCanonicalName[varId] = name;
       if (!host.variables) host.variables = {};
       host.variables[varId] = [name, 0];
       nextOwned.localVars.add(varId);
@@ -969,17 +1001,21 @@
         usedGlobalVarIds.add(variables[name]);
         return variables[name];
       }
-      // Check target local variables first, then stage global variables
-      const localMatch = Object.entries(target.variables || {}).find(([, v]) => v[0] === name);
+      // Check target local variables first, then stage global variables (exact match before sanitized match)
+      const localExact = Object.entries(target.variables || {}).find(([, v]) => v && v[0] === name);
+      const globalExact = Object.entries(globalHost.variables || {}).find(([, v]) => v && v[0] === name);
+      const localMatch = localExact || (!globalExact ? findVarEntry(target.variables, name) : null);
       if (localMatch) {
         variables[name] = localMatch[0];
+        varCanonicalName[localMatch[0]] = localMatch[1][0];
         if (prevOwned.localVars.has(localMatch[0])) nextOwned.localVars.add(localMatch[0]);
         usedLocalVarIds.add(localMatch[0]);
         return localMatch[0];
       }
-      const globalMatch = Object.entries(globalHost.variables || {}).find(([, v]) => v[0] === name);
+      const globalMatch = globalExact || findVarEntry(globalHost.variables, name);
       if (globalMatch) {
         variables[name] = globalMatch[0];
+        varCanonicalName[globalMatch[0]] = globalMatch[1][0];
         if (prevOwned.globalVars.has(globalMatch[0])) nextOwned.globalVars.add(globalMatch[0]);
         usedGlobalVarIds.add(globalMatch[0]);
         return globalMatch[0];
@@ -987,6 +1023,7 @@
       // Create new variables on Stage (global) by default, matching Scratch's "For all sprites" default
       const varId = 'v_' + name + '_' + idCounter++;
       variables[name] = varId;
+      varCanonicalName[varId] = name;
       if (!globalHost.variables) globalHost.variables = {};
       globalHost.variables[varId] = [name, 0];
       nextOwned.globalVars.add(varId);
@@ -1170,7 +1207,12 @@
           return [3, argBlockId, [defaultShadowType, '']];
         }
         const varId = ensureVar(expr.name, !!expr.isLocal);
-        return [3, [12, expr.name, varId], [defaultShadowType, '0']];
+        return [3, [12, getVarDisplayName(varId, expr.name), varId], [defaultShadowType, '0']];
+      }
+      if (expr.type === 'Call' && (expr.name === 'list_contents' || expr.name === 'local_list_contents')) {
+        const listName = expr.args && expr.args[0] && expr.args[0].value ? String(expr.args[0].value) : 'list';
+        const listId = ensureList(listName, expr.name === 'local_list_contents');
+        return [3, [13, listName, listId], [defaultShadowType, '']];
       }
 
       const blockId = compileReporter(expr, parentId);
@@ -1226,7 +1268,12 @@
           return [3, argBlockId, shadowPayload];
         }
         const varId = ensureVar(expr.name, !!expr.isLocal);
-        return [3, [12, expr.name, varId], shadowPayload];
+        return [3, [12, getVarDisplayName(varId, expr.name), varId], shadowPayload];
+      }
+      if (expr.type === 'Call' && (expr.name === 'list_contents' || expr.name === 'local_list_contents')) {
+        const listName = expr.args && expr.args[0] && expr.args[0].value ? String(expr.args[0].value) : 'list';
+        const listId = ensureList(listName, expr.name === 'local_list_contents');
+        return [3, [13, listName, listId], shadowPayload];
       }
       const repId = compileReporter(expr, parentId);
       return [3, repId, shadowPayload];
@@ -1625,19 +1672,20 @@
 
       if (stmt.type === 'Assign') {
         const varId = ensureVar(stmt.name, !!stmt.isLocal);
-        const id = createBlock('data_setvariableto', parentId, {}, { VARIABLE: [stmt.name, varId] }, { line: stmt.line });
+        const id = createBlock('data_setvariableto', parentId, {}, { VARIABLE: [getVarDisplayName(varId, stmt.name), varId] }, { line: stmt.line });
         blocks[id].inputs = { VALUE: compileInput(stmt.value, id, 10) };
         return id;
       }
       if (stmt.type === 'ChangeVar') {
         const varId = ensureVar(stmt.name, !!stmt.isLocal);
-        const id = createBlock('data_changevariableby', parentId, {}, { VARIABLE: [stmt.name, varId] }, { line: stmt.line });
+        const id = createBlock('data_changevariableby', parentId, {}, { VARIABLE: [getVarDisplayName(varId, stmt.name), varId] }, { line: stmt.line });
         blocks[id].inputs = { VALUE: compileInput(stmt.value, id, 4) };
         return id;
       }
       if (stmt.type === 'Repeat') {
         // "for i in range(n)" with a body that reads i: emit "set i to 0" before the loop and
         // "change i by 1" at the end of the body, so .sb3 matches the preview (i = 0..n-1).
+        // Plain "for _ in range(n):" never creates a counter variable.
         const realBody = stmt.body.filter((st) => st.type !== 'Pass');
         const lastStmt = realBody[realBody.length - 1];
         const alreadyIncrements =
@@ -1650,6 +1698,7 @@
           lastStmt.value.value === 1;
         const needsCounter =
           !!stmt.loopVar &&
+          stmt.loopVar !== '_' &&
           !(activeProcedureParams && activeProcedureParams.has(stmt.loopVar)) &&
           astUsesVar(stmt.body, stmt.loopVar);
         let initId = null;
@@ -2048,7 +2097,7 @@
           blocks[id].mutation = {
             tagName: 'mutation',
             children: [],
-            hasnext: String(opt === 'other scripts in sprite')
+            hasnext: String(opt === 'other scripts in sprite' || opt === 'other scripts in stage')
           };
           return id;
         }
@@ -2091,9 +2140,10 @@
           const varName = arg && arg.type === 'Var' ? arg.name : arg && arg.value !== undefined ? String(arg.value) : 'var';
           const isLocal = !!(arg && arg.type === 'Var' && arg.isLocal);
           const varId = ensureVar(varName, isLocal);
+          const canonName = getVarDisplayName(varId, varName);
           blocks[id].opcode = stmt.name === 'show_variable' ? 'data_showvariable' : 'data_hidevariable';
-          blocks[id].fields = { VARIABLE: [varName, varId] };
-          ensureMonitor('variable', varName, varId);
+          blocks[id].fields = { VARIABLE: [canonName, varId] };
+          ensureMonitor('variable', canonName, varId);
           return id;
         }
         case 'show_list':

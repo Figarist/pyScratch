@@ -42,6 +42,101 @@
     return Math.random() * (high - low) + low;
   }
 
+  function sanitizeVarKey(name) {
+    return (
+      String(name || '')
+        .trim()
+        .replace(/[^a-zA-Z0-9_\u0400-\u04FF]/g, '_')
+        .replace(/^(\d)/, '_$1') || 'v'
+    );
+  }
+
+  function scratchMod(a, b) {
+    const na = toScratchNumber(a);
+    const nb = toScratchNumber(b);
+    if (nb === 0) return NaN;
+    let r = na % nb;
+    if (r / nb < 0) r += nb;
+    return r;
+  }
+
+  function scratchTrig(op, deg) {
+    const n = toScratchNumber(deg);
+    if (op === 'sin') return parseFloat(Math.sin((Math.PI * n) / 180).toFixed(10));
+    if (op === 'cos') return parseFloat(Math.cos((Math.PI * n) / 180).toFixed(10));
+    if (op === 'tan') {
+      const mod = ((n % 360) + 360) % 360;
+      if (mod === 90) return Infinity;
+      if (mod === 270) return -Infinity;
+      return parseFloat(Math.tan((Math.PI * n) / 180).toFixed(10));
+    }
+    return 0;
+  }
+
+  function scratchListToString(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) return '';
+    const allSingleChar = arr.every((el) => typeof el === 'string' && el.length === 1);
+    return arr.join(allSingleChar ? '' : ' ');
+  }
+
+  function hsbToCssRgba(h, s, v, a) {
+    const hh = ((h % 360) + 360) % 360;
+    const ss = Math.max(0, Math.min(100, s)) / 100;
+    const vv = Math.max(0, Math.min(100, v)) / 100;
+    const aa = Number(Math.max(0, Math.min(1, a)).toFixed(3));
+    const c = vv * ss;
+    const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    const m = vv - c;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (hh < 60) { r = c; g = x; }
+    else if (hh < 120) { r = x; g = c; }
+    else if (hh < 180) { g = c; b = x; }
+    else if (hh < 240) { g = x; b = c; }
+    else if (hh < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const R = Math.round((r + m) * 255);
+    const G = Math.round((g + m) * 255);
+    const B = Math.round((b + m) * 255);
+    return `rgba(${R}, ${G}, ${B}, ${aa})`;
+  }
+
+  function rgbToHsb(r, g, b, a = 1) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === rn) h = ((gn - bn) / d) % 6;
+      else if (max === gn) h = (bn - rn) / d + 2;
+      else h = (rn - gn) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    const s = max === 0 ? 0 : (d / max) * 100;
+    const v = max * 100;
+    return { h, s, v, a };
+  }
+
+  const ASYNC_CALL_NAMES = new Set([
+    'wait',
+    'wait_until',
+    'glide',
+    'glide_to',
+    'broadcast_and_wait',
+    'switch_backdrop_and_wait',
+    'play_sound_until_done',
+    'ask',
+    'play_drum',
+    'rest',
+    'play_note',
+    'speak'
+  ]);
+
   function getCostumeMetrics(costumeObj, img) {
     const rawW = (img && (img.naturalWidth || img.width)) || 48;
     const rawH = (img && (img.naturalHeight || img.height)) || 48;
@@ -725,6 +820,7 @@
 
       this.vars = {};
       this.lists = {};
+      this._sanitizedGlobalVars = new Map();
       this.currentBackdrop = this.backdrops[0] || 'space_bg';
       this.actors = [];
 
@@ -734,6 +830,7 @@
           if (t.isStage || !hasStage) {
             for (const [, v] of Object.entries(t.variables || {})) {
               this.vars[v[0]] = v[1];
+              this._sanitizedGlobalVars.set(sanitizeVarKey(v[0]), v[0]);
             }
             for (const [, l] of Object.entries(t.lists || {})) {
               this.lists[l[0]] = Array.isArray(l[1]) ? [...l[1]] : [];
@@ -783,7 +880,7 @@
         soundEffects: { pitch: 0, pan: 0 },
         penDown: false,
         penColor: '#00ffcc',
-        penHsl: { h: 168, s: 100, l: 50, a: 1 },
+        penHsb: { h: 168, s: 100, v: 100, a: 1 },
         penSize: 3,
         sayText: '',
         sayType: 'say',
@@ -791,6 +888,7 @@
         volume: 100,
         localVars: {},
         localLists: {},
+        _sanitizedLocalVars: new Map(),
         _scriptGen: 0,
         _deleted: false,
         ast: [],
@@ -801,9 +899,11 @@
     _createActorFromTarget(t) {
       const localVars = {};
       const localLists = {};
+      const sanitizedLocalVars = new Map();
       if (!t.isStage) {
         for (const [, v] of Object.entries(t.variables || {})) {
           localVars[v[0]] = v[1];
+          sanitizedLocalVars.set(sanitizeVarKey(v[0]), v[0]);
         }
         for (const [, l] of Object.entries(t.lists || {})) {
           localLists[l[0]] = Array.isArray(l[1]) ? [...l[1]] : [];
@@ -829,7 +929,7 @@
         soundEffects: { pitch: 0, pan: 0 },
         penDown: false,
         penColor: '#00ffcc',
-        penHsl: { h: 168, s: 100, l: 50, a: 1 },
+        penHsb: { h: 168, s: 100, v: 100, a: 1 },
         penSize: 3,
         sayText: '',
         sayType: 'say',
@@ -837,6 +937,7 @@
         volume: t.volume !== undefined ? Number(t.volume) : 100,
         localVars,
         localLists,
+        _sanitizedLocalVars: sanitizedLocalVars,
         _scriptGen: 0,
         _deleted: false,
         ast: [],
@@ -1205,6 +1306,7 @@
       this._startGreaterThanWatcher(myRunId);
       await Promise.all(tasks);
       if (this.runId === myRunId) {
+        this.render();
         this._emitTelemetry(mainSprite);
       }
     }
@@ -1233,6 +1335,7 @@
       this._emitTelemetry();
       await Promise.all(tasks);
       if (this.runId === myRunId) {
+        this.render();
         this._emitTelemetry();
       }
     }
@@ -1363,13 +1466,24 @@
       if (!forWrite && !isExplicitLocal && localScope && Object.prototype.hasOwnProperty.call(localScope, rawName)) {
         return { target: 'scope', name: rawName };
       }
-      if (
-        actor &&
-        !actor.isStage &&
-        actor.localVars &&
-        (isExplicitLocal || Object.prototype.hasOwnProperty.call(actor.localVars, rawName))
-      ) {
-        return { target: 'local', name: rawName };
+      if (actor && !actor.isStage && actor.localVars) {
+        if (Object.prototype.hasOwnProperty.call(actor.localVars, rawName)) {
+          return { target: 'local', name: rawName };
+        }
+        const mappedLocal = actor._sanitizedLocalVars && actor._sanitizedLocalVars.get(rawName);
+        if (mappedLocal && Object.prototype.hasOwnProperty.call(actor.localVars, mappedLocal)) {
+          return { target: 'local', name: mappedLocal };
+        }
+        if (isExplicitLocal) {
+          return { target: 'local', name: rawName };
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(this.vars, rawName)) {
+        return { target: 'global', name: rawName };
+      }
+      const mappedGlobal = this._sanitizedGlobalVars && this._sanitizedGlobalVars.get(rawName);
+      if (mappedGlobal && Object.prototype.hasOwnProperty.call(this.vars, mappedGlobal)) {
+        return { target: 'global', name: mappedGlobal };
       }
       return { target: 'global', name: rawName };
     }
@@ -1476,55 +1590,79 @@
       if (Number.isFinite(idx) && idx >= 0 && idx < arr.length) arr[idx] = val;
     }
 
-    _parseColorToRgb(color) {
-      const s = String(color || '').trim();
-      let m = /^#([0-9a-f]{6})$/i.exec(s);
+    _parseColorToRgba(color) {
+      if (typeof color === 'number' && Number.isFinite(color)) {
+        const n = Math.floor(color) >>> 0;
+        const aByte = (n >>> 24) & 255;
+        return [(n >>> 16) & 255, (n >>> 8) & 255, n & 255, aByte === 0 ? 1 : aByte / 255];
+      }
+      const s = String(color === undefined || color === null ? '' : color).trim();
+      let m = /^#([0-9a-f]{8})$/i.exec(s);
+      if (m) {
+        const n = parseInt(m[1], 16) >>> 0;
+        return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, (n & 255) / 255];
+      }
+      m = /^#([0-9a-f]{6})$/i.exec(s);
       if (m) {
         const n = parseInt(m[1], 16);
-        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
       }
       m = /^#([0-9a-f]{3})$/i.exec(s);
       if (m) {
         return [
           parseInt(m[1][0] + m[1][0], 16),
           parseInt(m[1][1] + m[1][1], 16),
-          parseInt(m[1][2] + m[1][2], 16)
+          parseInt(m[1][2] + m[1][2], 16),
+          1
         ];
       }
-      m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+      m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i.exec(s);
       if (m) {
-        return [Number(m[1]), Number(m[2]), Number(m[3])];
+        return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+      }
+      if (s !== '' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)) {
+        const num = Number(s);
+        if (Number.isFinite(num)) {
+          const n = Math.floor(num) >>> 0;
+          const aByte = (n >>> 24) & 255;
+          return [(n >>> 16) & 255, (n >>> 8) & 255, n & 255, aByte === 0 ? 1 : aByte / 255];
+        }
       }
       return null;
     }
 
-    _rgbToHsl(r, g, b) {
-      const rn = r / 255;
-      const gn = g / 255;
-      const bn = b / 255;
-      const max = Math.max(rn, gn, bn);
-      const min = Math.min(rn, gn, bn);
-      const l = (max + min) / 2;
-      let h = 0;
-      let s = 0;
-      if (max !== min) {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
-        else if (max === gn) h = (bn - rn) / d + 2;
-        else h = (rn - gn) / d + 4;
-        h *= 60;
-      }
-      return { h, s: s * 100, l: l * 100, a: 1 };
+    _parseColorToRgb(color) {
+      const rgba = this._parseColorToRgba(color);
+      return rgba ? [rgba[0], rgba[1], rgba[2]] : null;
     }
 
-    _syncPenColorFromHsl(actor) {
-      const hsl = actor.penHsl || (actor.penHsl = { h: 168, s: 100, l: 50, a: 1 });
-      const h = Math.round(((hsl.h % 360) + 360) % 360);
-      const s = Math.round(Math.max(0, Math.min(100, hsl.s)));
-      const l = Math.round(Math.max(0, Math.min(100, hsl.l)));
-      const a = Number(Math.max(0, Math.min(1, hsl.a)).toFixed(3));
-      actor.penColor = `hsla(${h}, ${s}%, ${l}%, ${a})`;
+    _syncPenColorFromHsb(actor) {
+      const hsb = actor.penHsb || (actor.penHsb = { h: 168, s: 100, v: 100, a: 1 });
+      actor.penColor = hsbToCssRgba(hsb.h, hsb.s, hsb.v, hsb.a);
+    }
+
+    _clampActorSize(actor, rawTarget) {
+      const target = toScratchNumber(rawTarget);
+      const costumeObj = actor && actor.costumes && actor.costumes[actor.currentCostume];
+      const cachedImg = costumeObj && costumeObj.md5ext ? this.imageCache.get(costumeObj.md5ext) : null;
+      let drawW = 48;
+      let drawH = 48;
+      if (cachedImg && cachedImg.complete) {
+        const nw = cachedImg.naturalWidth || cachedImg.width || 0;
+        const nh = cachedImg.naturalHeight || cachedImg.height || 0;
+        if (nw === 0 || nh === 0) {
+          return Math.max(5, Math.min(54000, target));
+        }
+        const metrics = getCostumeMetrics(costumeObj, cachedImg);
+        drawW = metrics.drawW;
+        drawH = metrics.drawH;
+      }
+      if (drawW <= 0 || drawH <= 0) {
+        return Math.max(5, Math.min(54000, target));
+      }
+      const minSize = Math.min(100, Math.max(5, Math.min((5 / drawW) * 100, (5 / drawH) * 100)));
+      const maxSize = Math.max(100, Math.min((1.5 * 480 / drawW) * 100, (1.5 * 360 / drawH) * 100));
+      return Math.max(minSize, Math.min(maxSize, target));
     }
 
     _colorsMatch(r1, g1, b1, r2, g2, b2) {
@@ -1633,18 +1771,18 @@
           return this.vars[acc.name] !== undefined ? this.vars[acc.name] : 0;
         }
         case 'UnaryOp':
-          if (expr.op === '-') return -Number(this.evalExpr(expr.expr, actor, localScope));
+          if (expr.op === '-') return -toScratchNumber(this.evalExpr(expr.expr, actor, localScope));
           if (expr.op === 'not') return !this.evalExpr(expr.expr, actor, localScope);
           return 0;
         case 'BinOp': {
           const l = this.evalExpr(expr.left, actor, localScope);
           const r = this.evalExpr(expr.right, actor, localScope);
           switch (expr.op) {
-            case '+': return Number(l) + Number(r);
-            case '-': return Number(l) - Number(r);
-            case '*': return Number(l) * Number(r);
-            case '/': return Number(r) === 0 ? 0 : Number(l) / Number(r);
-            case '%': return Number(r) === 0 ? 0 : Number(l) % Number(r);
+            case '+': return toScratchNumber(l) + toScratchNumber(r);
+            case '-': return toScratchNumber(l) - toScratchNumber(r);
+            case '*': return toScratchNumber(l) * toScratchNumber(r);
+            case '/': return toScratchNumber(l) / toScratchNumber(r);
+            case '%': return scratchMod(l, r);
             case '==': return this._equalsValues(l, r);
             case '!=': return !this._equalsValues(l, r);
             case '<': return this._compareValues(l, r) < 0;
@@ -1659,10 +1797,10 @@
         case 'Call': {
           const evalArg = (i) => this.evalExpr(expr.args[i], actor, localScope);
           switch (expr.name) {
-            case 'x_position': return Math.round(actor.x);
-            case 'y_position': return Math.round(actor.y);
-            case 'direction': return Math.round(actor.direction);
-            case 'size': return Math.round(actor.size);
+            case 'x_position': return actor.x;
+            case 'y_position': return actor.y;
+            case 'direction': return actor.direction;
+            case 'size': return actor.size;
             case 'costume_number': return (actor.currentCostume || 0) + 1;
             case 'costume_name': {
               const c = actor.costumes && actor.costumes[actor.currentCostume];
@@ -1713,15 +1851,15 @@
                 if (attr === 'volume') return target.volume;
                 return Object.prototype.hasOwnProperty.call(this.vars, attr) ? this.vars[attr] : 0;
               }
-              if (attr === 'x position') return Math.round(target.x);
-              if (attr === 'y position') return Math.round(target.y);
-              if (attr === 'direction') return Math.round(target.direction);
+              if (attr === 'x position') return target.x;
+              if (attr === 'y position') return target.y;
+              if (attr === 'direction') return target.direction;
               if (attr === 'costume #' || attr === 'costume number') return (target.currentCostume || 0) + 1;
               if (attr === 'costume name') {
                 const c = target.costumes && target.costumes[target.currentCostume];
                 return c ? c.name : '';
               }
-              if (attr === 'size') return Math.round(target.size);
+              if (attr === 'size') return target.size;
               if (attr === 'volume') return target.volume;
               if (target.localVars && Object.prototype.hasOwnProperty.call(target.localVars, attr)) {
                 return target.localVars[attr];
@@ -1733,7 +1871,7 @@
             }
             case 'join': return String(evalArg(0)) + String(evalArg(1));
             case 'letter_of': {
-              const idx = Math.floor(Number(evalArg(0))) - 1;
+              const idx = Math.floor(toScratchNumber(evalArg(0))) - 1;
               const s = String(evalArg(1));
               return idx >= 0 && idx < s.length ? s[idx] : '';
             }
@@ -1746,32 +1884,32 @@
               return String(evalArg(0)).toLowerCase().includes(String(evalArg(1)).toLowerCase());
             case 'round_num':
             case 'round':
-              return Math.round(Number(evalArg(0)));
-            case 'abs': return Math.abs(Number(evalArg(0)));
-            case 'floor': return Math.floor(Number(evalArg(0)));
+              return Math.round(toScratchNumber(evalArg(0)));
+            case 'abs': return Math.abs(toScratchNumber(evalArg(0)));
+            case 'floor': return Math.floor(toScratchNumber(evalArg(0)));
             case 'ceil':
-            case 'ceiling': return Math.ceil(Number(evalArg(0)));
-            case 'sqrt': return Math.sqrt(Math.max(0, Number(evalArg(0))));
-            case 'sin': return Number(Math.sin((Number(evalArg(0)) * Math.PI) / 180).toFixed(4));
-            case 'cos': return Number(Math.cos((Number(evalArg(0)) * Math.PI) / 180).toFixed(4));
-            case 'tan': return Number(Math.tan((Number(evalArg(0)) * Math.PI) / 180).toFixed(4));
-            case 'asin': return (Math.asin(Number(evalArg(0))) * 180) / Math.PI;
-            case 'acos': return (Math.acos(Number(evalArg(0))) * 180) / Math.PI;
-            case 'atan': return (Math.atan(Number(evalArg(0))) * 180) / Math.PI;
-            case 'ln': return Math.log(Number(evalArg(0)));
-            case 'log': return Math.log10(Number(evalArg(0)));
-            case 'exp': return Math.exp(Number(evalArg(0)));
-            case 'pow10': return Math.pow(10, Number(evalArg(0)));
+            case 'ceiling': return Math.ceil(toScratchNumber(evalArg(0)));
+            case 'sqrt': return Math.sqrt(toScratchNumber(evalArg(0)));
+            case 'sin': return scratchTrig('sin', evalArg(0));
+            case 'cos': return scratchTrig('cos', evalArg(0));
+            case 'tan': return scratchTrig('tan', evalArg(0));
+            case 'asin': return (Math.asin(toScratchNumber(evalArg(0))) * 180) / Math.PI;
+            case 'acos': return (Math.acos(toScratchNumber(evalArg(0))) * 180) / Math.PI;
+            case 'atan': return (Math.atan(toScratchNumber(evalArg(0))) * 180) / Math.PI;
+            case 'ln': return Math.log(toScratchNumber(evalArg(0)));
+            case 'log': return Math.log10(toScratchNumber(evalArg(0)));
+            case 'exp': return Math.exp(toScratchNumber(evalArg(0)));
+            case 'pow10': return Math.pow(10, toScratchNumber(evalArg(0)));
             case 'math_op': {
               const op = String(evalArg(0));
-              const v = Number(evalArg(1));
+              const v = toScratchNumber(evalArg(1));
               if (op === 'abs') return Math.abs(v);
               if (op === 'floor') return Math.floor(v);
               if (op === 'ceiling' || op === 'ceil') return Math.ceil(v);
-              if (op === 'sqrt') return Math.sqrt(Math.max(0, v));
-              if (op === 'sin') return Number(Math.sin((v * Math.PI) / 180).toFixed(10));
-              if (op === 'cos') return Number(Math.cos((v * Math.PI) / 180).toFixed(10));
-              if (op === 'tan') return Number(Math.tan((v * Math.PI) / 180).toFixed(10));
+              if (op === 'sqrt') return Math.sqrt(v);
+              if (op === 'sin') return scratchTrig('sin', v);
+              if (op === 'cos') return scratchTrig('cos', v);
+              if (op === 'tan') return scratchTrig('tan', v);
               if (op === 'asin') return (Math.asin(v) * 180) / Math.PI;
               if (op === 'acos') return (Math.acos(v) * 180) / Math.PI;
               if (op === 'atan') return (Math.atan(v) * 180) / Math.PI;
@@ -1866,15 +2004,22 @@
             case 'distance_to': {
               const target = String(evalArg(0));
               if (target === 'mouse' || target === '_mouse_') {
-                return Math.round(Math.hypot(actor.x - this.mouseX, actor.y - this.mouseY));
+                return Math.hypot(actor.x - this.mouseX, actor.y - this.mouseY);
               }
               const other =
                 this.actors.find((a) => !a.isClone && a.name === target) ||
                 this.actors.find((a) => a.name === target);
               if (other) {
-                return Math.round(Math.hypot(actor.x - other.x, actor.y - other.y));
+                return Math.hypot(actor.x - other.x, actor.y - other.y);
               }
-              return 0;
+              return 10000;
+            }
+            case 'list_contents':
+            case 'local_list_contents': {
+              const forceLocal = expr.name.startsWith('local_');
+              const listName = String(evalArg(0));
+              const container = this._getListContainer(actor, listName, forceLocal, false);
+              return scratchListToString(container[listName] || []);
             }
             case 'list_item':
             case 'local_list_item': {
@@ -1976,6 +2121,122 @@
       return true;
     }
 
+    _canRunSync(stmts, actor, visited = new Set()) {
+      if (!Array.isArray(stmts)) return true;
+      for (const stmt of stmts) {
+        if (!stmt) continue;
+        if (stmt.type === 'Forever') return false;
+        if (stmt.type === 'Repeat' || stmt.type === 'RepeatUntil') {
+          if (!this._canRunSync(stmt.body, actor, visited)) return false;
+        } else if (stmt.type === 'If') {
+          if (!this._canRunSync(stmt.thenBody, actor, visited)) return false;
+          if (stmt.elseBody && !this._canRunSync(stmt.elseBody, actor, visited)) return false;
+        } else if (stmt.type === 'Call') {
+          if (ASYNC_CALL_NAMES.has(stmt.name)) return false;
+          if ((stmt.name === 'say' || stmt.name === 'think') && stmt.args && stmt.args.length >= 2) return false;
+          if (actor && actor.procedures && actor.procedures[stmt.name]) {
+            if (!visited.has(stmt.name)) {
+              visited.add(stmt.name);
+              if (!this._canRunSync(actor.procedures[stmt.name].body, actor, visited)) return false;
+            }
+          }
+        }
+      }
+      return true;
+    }
+
+    _execBlockSync(stmts, myRunId, actor, localScope, scriptCtx, deadline) {
+      let ops = 0;
+      for (const stmt of stmts) {
+        if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
+        if (stmt.type === 'Pass') {
+          continue;
+        } else if (stmt.type === 'Assign') {
+          const val = this.evalExpr(stmt.value, actor, localScope);
+          const acc = this._resolveVarAccess(stmt.name, stmt.isLocal, actor, localScope, true);
+          if (acc.target === 'local') {
+            if (!actor.localVars) actor.localVars = {};
+            actor.localVars[acc.name] = val;
+          } else {
+            this.vars[acc.name] = val;
+          }
+        } else if (stmt.type === 'ChangeVar') {
+          const delta = toScratchNumber(this.evalExpr(stmt.value, actor, localScope));
+          const acc = this._resolveVarAccess(stmt.name, stmt.isLocal, actor, localScope, true);
+          if (acc.target === 'local') {
+            if (!actor.localVars) actor.localVars = {};
+            actor.localVars[acc.name] = toScratchNumber(actor.localVars[acc.name]) + delta;
+          } else {
+            this.vars[acc.name] = toScratchNumber(this.vars[acc.name]) + delta;
+          }
+        } else if (stmt.type === 'Repeat') {
+          const count = Math.max(0, Math.floor(toScratchNumber(this.evalExpr(stmt.count, actor, localScope))));
+          const bindVar = stmt.loopVar && stmt.loopVar !== '_' ? stmt.loopVar : null;
+          const hasPrevLoopVar = bindVar && Object.prototype.hasOwnProperty.call(localScope, bindVar);
+          const prevLoopVal = hasPrevLoopVar ? localScope[bindVar] : undefined;
+          for (let i = 0; i < count; i++) {
+            if ((++ops & 2047) === 0 && Date.now() > deadline) {
+              if (bindVar) {
+                if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+                else delete localScope[bindVar];
+              }
+              return 'WARP_TIMEOUT';
+            }
+            if (bindVar) localScope[bindVar] = i;
+            const res = this._execBlockSync(stmt.body, myRunId, actor, localScope, scriptCtx, deadline);
+            if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT' || scriptCtx.isStopped()) {
+              if (bindVar) {
+                if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+                else delete localScope[bindVar];
+              }
+              return res === 'WARP_TIMEOUT' ? 'WARP_TIMEOUT' : 'RETURN_SCRIPT';
+            }
+          }
+          if (bindVar) {
+            if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+            else delete localScope[bindVar];
+          }
+        } else if (stmt.type === 'RepeatUntil') {
+          while (!scriptCtx.isStopped() && !this.evalExpr(stmt.cond, actor, localScope)) {
+            if ((++ops & 2047) === 0 && Date.now() > deadline) return 'WARP_TIMEOUT';
+            const res = this._execBlockSync(stmt.body, myRunId, actor, localScope, scriptCtx, deadline);
+            if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT' || scriptCtx.isStopped()) {
+              return res === 'WARP_TIMEOUT' ? 'WARP_TIMEOUT' : 'RETURN_SCRIPT';
+            }
+          }
+          if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
+        } else if (stmt.type === 'If') {
+          if (this.evalExpr(stmt.cond, actor, localScope)) {
+            const res = this._execBlockSync(stmt.thenBody, myRunId, actor, localScope, scriptCtx, deadline);
+            if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT') return res;
+          } else if (stmt.elseBody) {
+            const res = this._execBlockSync(stmt.elseBody, myRunId, actor, localScope, scriptCtx, deadline);
+            if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT') return res;
+          }
+        } else if (stmt.type === 'Call') {
+          const res = this._execCallSync(stmt, myRunId, actor, localScope, scriptCtx, deadline);
+          if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT' || scriptCtx.isStopped()) {
+            return res === 'WARP_TIMEOUT' ? 'WARP_TIMEOUT' : 'RETURN_SCRIPT';
+          }
+        }
+      }
+      return undefined;
+    }
+
+    _execCallSync(stmt, myRunId, actor, localScope, scriptCtx, deadline) {
+      const arg = (i) => this.evalExpr(stmt.args[i], actor, localScope);
+      if (actor.procedures && actor.procedures[stmt.name]) {
+        const proc = actor.procedures[stmt.name];
+        const childScope = { ...localScope };
+        proc.params.forEach((pName, idx) => {
+          const v = arg(idx);
+          childScope[pName] = proc.paramTypes && proc.paramTypes[idx] === 'bool' ? this._toBoolean(v) : v;
+        });
+        return this._execBlockSync(proc.body, myRunId, actor, childScope, scriptCtx, deadline);
+      }
+      return this._execSyncPrimitive(stmt, myRunId, actor, localScope, scriptCtx, arg);
+    }
+
     async execBlock(stmts, myRunId, actor = this.sprite, localScope = {}, warpMode = false, scriptCtx = null) {
       if (!scriptCtx) scriptCtx = this._createScriptCtx(actor, myRunId);
       let warpYieldAt = Date.now() + 500;
@@ -1995,34 +2256,35 @@
             this.vars[acc.name] = val;
           }
         } else if (stmt.type === 'ChangeVar') {
-          const delta = Number(this.evalExpr(stmt.value, actor, localScope));
+          const delta = toScratchNumber(this.evalExpr(stmt.value, actor, localScope));
           const acc = this._resolveVarAccess(stmt.name, stmt.isLocal, actor, localScope, true);
           if (acc.target === 'local') {
             if (!actor.localVars) actor.localVars = {};
-            actor.localVars[acc.name] = (Number(actor.localVars[acc.name]) || 0) + delta;
+            actor.localVars[acc.name] = toScratchNumber(actor.localVars[acc.name]) + delta;
           } else {
-            this.vars[acc.name] = (Number(this.vars[acc.name]) || 0) + delta;
+            this.vars[acc.name] = toScratchNumber(this.vars[acc.name]) + delta;
           }
         } else if (stmt.type === 'Repeat') {
-          const count = Math.max(0, Math.floor(Number(this.evalExpr(stmt.count, actor, localScope))));
-          const hasPrevLoopVar = stmt.loopVar && Object.prototype.hasOwnProperty.call(localScope, stmt.loopVar);
-          const prevLoopVal = hasPrevLoopVar ? localScope[stmt.loopVar] : undefined;
+          const count = Math.max(0, Math.floor(toScratchNumber(this.evalExpr(stmt.count, actor, localScope))));
+          const bindVar = stmt.loopVar && stmt.loopVar !== '_' ? stmt.loopVar : null;
+          const hasPrevLoopVar = bindVar && Object.prototype.hasOwnProperty.call(localScope, bindVar);
+          const prevLoopVal = hasPrevLoopVar ? localScope[bindVar] : undefined;
           for (let i = 0; i < count; i++) {
             if (scriptCtx.isStopped()) {
-              if (stmt.loopVar) {
-                if (hasPrevLoopVar) localScope[stmt.loopVar] = prevLoopVal;
-                else delete localScope[stmt.loopVar];
+              if (bindVar) {
+                if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+                else delete localScope[bindVar];
               }
               return 'RETURN_SCRIPT';
             }
-            if (stmt.loopVar) {
-              localScope[stmt.loopVar] = i;
+            if (bindVar) {
+              localScope[bindVar] = i;
             }
             const res = await this.execBlock(stmt.body, myRunId, actor, localScope, warpMode, scriptCtx);
             if (res === 'RETURN_SCRIPT' || scriptCtx.isStopped()) {
-              if (stmt.loopVar) {
-                if (hasPrevLoopVar) localScope[stmt.loopVar] = prevLoopVal;
-                else delete localScope[stmt.loopVar];
+              if (bindVar) {
+                if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+                else delete localScope[bindVar];
               }
               return 'RETURN_SCRIPT';
             }
@@ -2035,9 +2297,9 @@
               warpYieldAt = Date.now() + 500;
             }
           }
-          if (stmt.loopVar) {
-            if (hasPrevLoopVar) localScope[stmt.loopVar] = prevLoopVal;
-            else delete localScope[stmt.loopVar];
+          if (bindVar) {
+            if (hasPrevLoopVar) localScope[bindVar] = prevLoopVal;
+            else delete localScope[bindVar];
           }
         } else if (stmt.type === 'Forever') {
           while (!scriptCtx.isStopped()) {
@@ -2076,54 +2338,30 @@
           const stopSignal = await this.execCall(stmt, myRunId, actor, localScope, warpMode, scriptCtx);
           if (stopSignal === 'RETURN_SCRIPT' || scriptCtx.isStopped()) return 'RETURN_SCRIPT';
         }
-        if (!warpMode) {
-          this.render();
-          this._emitTelemetry(actor);
-        }
       }
     }
 
-    async execCall(stmt, myRunId, actor = this.sprite, localScope = {}, warpMode = false, scriptCtx = null) {
-      if (!scriptCtx) scriptCtx = this._createScriptCtx(actor, myRunId);
-      const arg = (i) => this.evalExpr(stmt.args[i], actor, localScope);
-
-      if (actor.procedures && actor.procedures[stmt.name]) {
-        const proc = actor.procedures[stmt.name];
-        const childScope = { ...localScope };
-        proc.params.forEach((pName, idx) => {
-          const v = arg(idx);
-          childScope[pName] = proc.paramTypes && proc.paramTypes[idx] === 'bool' ? this._toBoolean(v) : v;
-        });
-        const isWarp = Boolean(warpMode || proc.warp);
-        const res = await this.execBlock(proc.body, myRunId, actor, childScope, isWarp, scriptCtx);
-        if (!warpMode && proc.warp) {
-          this.render();
-          this._emitTelemetry(actor);
-        }
-        if (res === 'RETURN_SCRIPT') return 'RETURN_SCRIPT';
-        return;
-      }
-
+    _execSyncPrimitive(stmt, myRunId, actor, localScope, scriptCtx, arg) {
       switch (stmt.name) {
         case 'move': {
-          const steps = Number(arg(0));
+          const steps = toScratchNumber(arg(0));
           const rad = ((actor.direction - 90) * Math.PI) / 180;
           this.moveActorTo(
             actor,
             actor.x + Math.cos(rad) * steps,
             actor.y - Math.sin(rad) * steps
           );
-          break;
+          return undefined;
         }
         case 'turn_right':
-          actor.direction += Number.isFinite(Number(arg(0))) ? Number(arg(0)) : 0;
-          break;
+          actor.direction += toScratchNumber(arg(0));
+          return undefined;
         case 'turn_left':
-          actor.direction -= Number.isFinite(Number(arg(0))) ? Number(arg(0)) : 0;
-          break;
+          actor.direction -= toScratchNumber(arg(0));
+          return undefined;
         case 'point_in_direction':
-          actor.direction = Number.isFinite(Number(arg(0))) ? Number(arg(0)) : 0;
-          break;
+          actor.direction = toScratchNumber(arg(0));
+          return undefined;
         case 'point_towards': {
           const dest = String(arg(0));
           let tx = this.mouseX;
@@ -2137,60 +2375,36 @@
           }
           const dx = tx - actor.x;
           const dy = ty - actor.y;
-          actor.direction = Math.round((Math.atan2(dx, dy) * 180) / Math.PI);
-          break;
+          actor.direction = (Math.atan2(dx, dy) * 180) / Math.PI;
+          return undefined;
         }
         case 'goto':
           if (stmt.args.length === 1) {
             const pt = this._resolveTargetPoint(String(arg(0)));
             if (pt) this.moveActorTo(actor, pt.x, pt.y);
           } else {
-            this.moveActorTo(actor, Number(arg(0)), Number(arg(1)));
+            this.moveActorTo(actor, toScratchNumber(arg(0)), toScratchNumber(arg(1)));
           }
-          break;
+          return undefined;
         case 'goto_random':
           this.moveActorTo(actor, Math.floor(Math.random() * 440) - 220, Math.floor(Math.random() * 320) - 160);
-          break;
+          return undefined;
         case 'goto_mouse':
           this.moveActorTo(actor, this.mouseX, this.mouseY);
-          break;
-        case 'glide': {
-          const secs = Math.max(0, Number(arg(0)));
-          if (stmt.args.length === 2) {
-            const pt = this._resolveTargetPoint(String(arg(1)));
-            const targetX = pt ? pt.x : actor.x;
-            const targetY = pt ? pt.y : actor.y;
-            const ok = await this._glideToCoords(actor, secs, targetX, targetY, warpMode, scriptCtx);
-            if (!ok) return 'RETURN_SCRIPT';
-          } else {
-            const ok = await this._glideToCoords(actor, secs, Number(arg(1)), Number(arg(2)), warpMode, scriptCtx);
-            if (!ok) return 'RETURN_SCRIPT';
-          }
-          break;
-        }
-        case 'glide_to': {
-          const secs = Math.max(0, Number(arg(0)));
-          const pt = this._resolveTargetPoint(String(arg(1)));
-          const targetX = pt ? pt.x : actor.x;
-          const targetY = pt ? pt.y : actor.y;
-          const ok = await this._glideToCoords(actor, secs, targetX, targetY, warpMode, scriptCtx);
-          if (!ok) return 'RETURN_SCRIPT';
-          break;
-        }
+          return undefined;
         case 'set_x':
-          this.moveActorTo(actor, Number(arg(0)), actor.y);
-          break;
+          this.moveActorTo(actor, toScratchNumber(arg(0)), actor.y);
+          return undefined;
         case 'set_y':
-          this.moveActorTo(actor, actor.x, Number(arg(0)));
-          break;
+          this.moveActorTo(actor, actor.x, toScratchNumber(arg(0)));
+          return undefined;
         case 'change_x':
-          this.moveActorTo(actor, actor.x + Number(arg(0)), actor.y);
-          break;
+          this.moveActorTo(actor, actor.x + toScratchNumber(arg(0)), actor.y);
+          return undefined;
         case 'change_y':
-          this.moveActorTo(actor, actor.x, actor.y + Number(arg(0)));
-          break;
+          this.moveActorTo(actor, actor.x, actor.y + toScratchNumber(arg(0)));
+          return undefined;
         case 'if_on_edge_bounce': {
-          // Clamp to the stage size: a sprite larger than the stage would otherwise get minX > maxX and jitter.
           const half = this._getActorHalfSize(actor);
           const halfW = Math.min(half.halfW, 240);
           const halfH = Math.min(half.halfH, 180);
@@ -2219,122 +2433,132 @@
           if (bounced) {
             actor.direction = (Math.atan2(dx, dy) * 180) / Math.PI;
           }
-          break;
+          return undefined;
         }
         case 'set_rotation_style':
           actor.rotationStyle = String(arg(0));
-          break;
+          return undefined;
 
         case 'pen_clear':
           this.penCtx.clearRect(0, 0, 480, 360);
-          break;
+          return undefined;
         case 'pen_stamp':
-          this._drawActor(this.penCtx, { ...actor, sayText: '' });
-          break;
+          this._drawActor(this.penCtx, { ...actor, visible: true, sayText: '' });
+          return undefined;
         case 'pen_down':
           actor.penDown = true;
-          // Scratch stamps a dot where the pen goes down (moveActorTo no longer draws zero-length segments).
           if (this.penCtx) {
             const px = this.toCanvasX(actor.x);
             const py = this.toCanvasY(actor.y);
-            this.penCtx.strokeStyle = actor.penColor;
-            this.penCtx.lineWidth = actor.penSize;
-            this.penCtx.lineCap = 'round';
-            this.penCtx.beginPath();
-            this.penCtx.moveTo(px, py);
-            this.penCtx.lineTo(px, py);
-            this.penCtx.stroke();
+            if (typeof this.penCtx.arc === 'function') {
+              this.penCtx.fillStyle = actor.penColor;
+              this.penCtx.beginPath();
+              this.penCtx.arc(px, py, Math.max(0.5, actor.penSize / 2), 0, Math.PI * 2);
+              this.penCtx.fill();
+            } else {
+              this.penCtx.strokeStyle = actor.penColor;
+              this.penCtx.lineWidth = actor.penSize;
+              this.penCtx.lineCap = 'round';
+              this.penCtx.beginPath();
+              this.penCtx.moveTo(px, py);
+              this.penCtx.lineTo(px, py);
+              this.penCtx.stroke();
+            }
           }
-          break;
+          return undefined;
         case 'pen_up':
           actor.penDown = false;
-          break;
+          return undefined;
         case 'set_pen_color': {
-          const c = String(arg(0));
-          actor.penColor = c;
-          const rgb = this._parseColorToRgb(c);
-          if (rgb) actor.penHsl = this._rgbToHsl(rgb[0], rgb[1], rgb[2]);
-          break;
+          const raw = arg(0);
+          const rgba = this._parseColorToRgba(raw);
+          if (rgba) {
+            actor.penHsb = rgbToHsb(rgba[0], rgba[1], rgba[2], rgba[3]);
+            this._syncPenColorFromHsb(actor);
+          } else {
+            actor.penColor = String(raw);
+          }
+          return undefined;
         }
         case 'set_pen_param': {
           const param = String(arg(0)).toLowerCase();
-          const val = Number(arg(1)) || 0;
-          if (!actor.penHsl) actor.penHsl = { h: 168, s: 100, l: 50, a: 1 };
-          if (param === 'color') actor.penHsl.h = (((val % 100) + 100) % 100) * 3.6;
-          else if (param === 'saturation') actor.penHsl.s = Math.max(0, Math.min(100, val));
-          else if (param === 'brightness') actor.penHsl.l = Math.max(0, Math.min(100, val));
-          else if (param === 'transparency') actor.penHsl.a = Math.max(0, Math.min(1, 1 - val / 100));
-          this._syncPenColorFromHsl(actor);
-          break;
+          const val = toScratchNumber(arg(1));
+          if (!actor.penHsb) actor.penHsb = { h: 168, s: 100, v: 100, a: 1 };
+          if (param === 'color') actor.penHsb.h = (((val % 100) + 100) % 100) * 3.6;
+          else if (param === 'saturation') actor.penHsb.s = Math.max(0, Math.min(100, val));
+          else if (param === 'brightness') actor.penHsb.v = Math.max(0, Math.min(100, val));
+          else if (param === 'transparency') actor.penHsb.a = Math.max(0, Math.min(1, 1 - val / 100));
+          this._syncPenColorFromHsb(actor);
+          return undefined;
         }
         case 'change_pen_param': {
           const param = String(arg(0)).toLowerCase();
-          const delta = Number(arg(1)) || 0;
-          if (!actor.penHsl) actor.penHsl = { h: 168, s: 100, l: 50, a: 1 };
-          if (param === 'color') actor.penHsl.h = (((actor.penHsl.h + delta * 3.6) % 360) + 360) % 360;
-          else if (param === 'saturation') actor.penHsl.s = Math.max(0, Math.min(100, actor.penHsl.s + delta));
-          else if (param === 'brightness') actor.penHsl.l = Math.max(0, Math.min(100, actor.penHsl.l + delta));
-          else if (param === 'transparency') actor.penHsl.a = Math.max(0, Math.min(1, actor.penHsl.a - delta / 100));
-          this._syncPenColorFromHsl(actor);
-          break;
+          const delta = toScratchNumber(arg(1));
+          if (!actor.penHsb) actor.penHsb = { h: 168, s: 100, v: 100, a: 1 };
+          if (param === 'color') actor.penHsb.h = (((actor.penHsb.h + delta * 3.6) % 360) + 360) % 360;
+          else if (param === 'saturation') actor.penHsb.s = Math.max(0, Math.min(100, actor.penHsb.s + delta));
+          else if (param === 'brightness') actor.penHsb.v = Math.max(0, Math.min(100, actor.penHsb.v + delta));
+          else if (param === 'transparency') actor.penHsb.a = Math.max(0, Math.min(1, actor.penHsb.a - delta / 100));
+          this._syncPenColorFromHsb(actor);
+          return undefined;
         }
         case 'set_pen_size':
-          actor.penSize = Math.max(1, Number(arg(0)));
-          break;
+          actor.penSize = Math.max(1, Math.min(1200, toScratchNumber(arg(0))));
+          return undefined;
         case 'change_pen_size':
-          actor.penSize = Math.max(1, actor.penSize + Number(arg(0)));
-          break;
+          actor.penSize = Math.max(1, Math.min(1200, actor.penSize + toScratchNumber(arg(0))));
+          return undefined;
 
         case 'show':
           actor.visible = true;
-          break;
+          return undefined;
         case 'hide':
           actor.visible = false;
-          break;
+          return undefined;
         case 'set_size':
-          actor.size = Math.max(5, Math.min(500, Number(arg(0))));
-          break;
+          actor.size = this._clampActorSize(actor, arg(0));
+          return undefined;
         case 'change_size':
-          actor.size = Math.max(5, Math.min(500, actor.size + Number(arg(0))));
-          break;
+          actor.size = this._clampActorSize(actor, actor.size + toScratchNumber(arg(0)));
+          return undefined;
         case 'set_effect': {
           const eff = String(arg(0)).toLowerCase();
-          const val = Number(arg(1)) || 0;
+          const val = toScratchNumber(arg(1));
           if (!actor.effects) {
             actor.effects = { color: 0, ghost: 0, brightness: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0 };
           }
           actor.effects[eff] = val;
           if (eff === 'color') actor.colorEffect = actor.effects.color;
-          break;
+          return undefined;
         }
         case 'change_effect': {
           const eff = String(arg(0)).toLowerCase();
-          const delta = Number(arg(1)) || 0;
+          const delta = toScratchNumber(arg(1));
           if (!actor.effects) {
             actor.effects = { color: 0, ghost: 0, brightness: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0 };
           }
           actor.effects[eff] = (Number(actor.effects[eff]) || 0) + delta;
           if (eff === 'color') actor.colorEffect = actor.effects.color;
-          break;
+          return undefined;
         }
         case 'clear_effects':
           actor.effects = { color: 0, ghost: 0, brightness: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0 };
           actor.colorEffect = 0;
-          break;
+          return undefined;
         case 'go_to_layer': {
-          if (actor.isStage) break;
+          if (actor.isStage) return undefined;
           const layer = String(arg(0)).toLowerCase();
           this._normalizeLayerOrders();
           const sprites = this._getSortedSprites().filter((a) => a !== actor);
           if (layer === 'back') sprites.unshift(actor);
           else sprites.push(actor);
           sprites.forEach((a, idx) => { a.layerOrder = idx + 1; });
-          break;
+          return undefined;
         }
         case 'change_layer': {
-          if (actor.isStage) break;
+          if (actor.isStage) return undefined;
           const dir = String(arg(0)).toLowerCase();
-          const delta = Math.round(Number(arg(1))) || 0;
+          const delta = Math.round(toScratchNumber(arg(1))) || 0;
           this._normalizeLayerOrders();
           const sprites = this._getSortedSprites();
           const curIdx = sprites.indexOf(actor);
@@ -2347,7 +2571,7 @@
             sprites.splice(targetIdx, 0, actor);
             sprites.forEach((a, idx) => { a.layerOrder = idx + 1; });
           }
-          break;
+          return undefined;
         }
         case 'switch_costume': {
           const cArg = arg(0);
@@ -2368,16 +2592,313 @@
               if (num >= 1) actor.currentCostume = (num - 1) % costumes.length;
             }
           }
-          break;
+          return undefined;
         }
         case 'next_costume':
           if (actor.costumes && actor.costumes.length > 0) {
             actor.currentCostume = (actor.currentCostume + 1) % actor.costumes.length;
           }
-          break;
-        case 'switch_backdrop': {
+          return undefined;
+        case 'switch_backdrop':
           this._applySwitchBackdrop(arg(0));
           this.triggerBackdrop(this.currentBackdrop);
+          return undefined;
+        case 'next_backdrop': {
+          const idx = (this.backdrops.indexOf(this.currentBackdrop) + 1) % this.backdrops.length;
+          this.currentBackdrop = this.backdrops[idx];
+          if (this.onBackdropChange) this.onBackdropChange(this.currentBackdrop);
+          this.triggerBackdrop(this.currentBackdrop);
+          return undefined;
+        }
+        case 'say':
+        case 'think': {
+          if (stmt.args.length >= 2) return '__ASYNC__';
+          actor._sayToken = (actor._sayToken || 0) + 1;
+          actor.sayType = stmt.name;
+          actor.sayText = String(arg(0));
+          actor.sayUntil = 0;
+          return undefined;
+        }
+
+        case 'play_sound':
+          this.playProjectSound(arg(0), actor).catch(() => {});
+          return undefined;
+        case 'stop_all_sounds':
+          this._stopAllSounds();
+          return undefined;
+        case 'set_sound_effect': {
+          const eff = String(arg(0)).toLowerCase();
+          const val = toScratchNumber(arg(1));
+          if (!actor.soundEffects) actor.soundEffects = { pitch: 0, pan: 0 };
+          if (eff === 'pitch') actor.soundEffects.pitch = Math.max(-360, Math.min(360, val));
+          else if (eff === 'pan') actor.soundEffects.pan = Math.max(-100, Math.min(100, val));
+          else actor.soundEffects[eff] = val;
+          return undefined;
+        }
+        case 'change_sound_effect': {
+          const eff = String(arg(0)).toLowerCase();
+          const delta = toScratchNumber(arg(1));
+          if (!actor.soundEffects) actor.soundEffects = { pitch: 0, pan: 0 };
+          const cur = Number(actor.soundEffects[eff]) || 0;
+          if (eff === 'pitch') actor.soundEffects.pitch = Math.max(-360, Math.min(360, cur + delta));
+          else if (eff === 'pan') actor.soundEffects.pan = Math.max(-100, Math.min(100, cur + delta));
+          else actor.soundEffects[eff] = cur + delta;
+          return undefined;
+        }
+        case 'clear_sound_effects':
+          actor.soundEffects = { pitch: 0, pan: 0 };
+          return undefined;
+        case 'set_instrument':
+          actor.instrument = Math.max(1, Math.min(21, Math.round(toScratchNumber(arg(0))) || 1));
+          return undefined;
+        case 'set_tempo':
+          this._setTempo(arg(0));
+          return undefined;
+        case 'change_tempo':
+          this._setTempo(this.musicTempo + toScratchNumber(arg(0)));
+          return undefined;
+        case 'set_voice': {
+          const v = String(arg(0)).toUpperCase();
+          if (['ALTO', 'TENOR', 'SQUEAK', 'GIANT', 'KITTEN'].includes(v)) this.ttsVoice = v;
+          return undefined;
+        }
+        case 'set_language':
+          this.ttsLang = String(arg(0)) || 'en';
+          return undefined;
+        case 'set_volume':
+          actor.volume = Math.max(0, Math.min(100, toScratchNumber(arg(0))));
+          return undefined;
+        case 'change_volume':
+          actor.volume = Math.max(0, Math.min(100, actor.volume + toScratchNumber(arg(0))));
+          return undefined;
+
+        case 'broadcast':
+          this.triggerBroadcast(String(arg(0)));
+          return undefined;
+        case 'create_clone': {
+          const cloneCount = this.actors.filter((a) => a.isClone).length;
+          if (cloneCount >= 300) return undefined;
+          const targetName = stmt.args.length > 0 ? String(arg(0)) : 'myself';
+          const src =
+            targetName === 'myself' || targetName === '_myself_'
+              ? actor
+              : this.actors.find((a) => !a.isClone && a.name === targetName) ||
+                this.actors.find((a) => a.name === targetName) ||
+                null;
+          if (!src || src.isStage) return undefined;
+          const clone = {
+            ...src,
+            localVars: { ...(src.localVars || {}) },
+            localLists: Object.fromEntries(
+              Object.entries(src.localLists || {}).map(([k, v]) => [k, Array.isArray(v) ? [...v] : []])
+            ),
+            effects: {
+              color: 0,
+              ghost: 0,
+              brightness: 0,
+              fisheye: 0,
+              whirl: 0,
+              pixelate: 0,
+              mosaic: 0,
+              ...(src.effects || {})
+            },
+            soundEffects: { pitch: 0, pan: 0, ...(src.soundEffects || {}) },
+            penHsb: { h: 168, s: 100, v: 100, a: 1, ...(src.penHsb || {}) },
+            _sanitizedLocalVars: new Map(src._sanitizedLocalVars || []),
+            layerOrder: src.layerOrder,
+            draggable: !!src.draggable,
+            _scriptGen: 0,
+            isClone: true,
+            sayText: '',
+            sayUntil: 0,
+            _deleted: false
+          };
+          const srcIdx = this.actors.indexOf(src);
+          if (srcIdx >= 0) {
+            this.actors.splice(srcIdx, 0, clone);
+          } else {
+            this.actors.push(clone);
+          }
+          this._normalizeLayerOrders();
+          this._triggerHandlersOnActor(clone, 'when_cloned', null, myRunId);
+          return undefined;
+        }
+        case 'delete_this_clone':
+          if (actor.isClone) {
+            actor._deleted = true;
+            if (this._draggingActor === actor) this._draggingActor = null;
+            const idx = this.actors.indexOf(actor);
+            if (idx >= 0) this.actors.splice(idx, 1);
+            return 'RETURN_SCRIPT';
+          }
+          return undefined;
+        case 'reset_timer':
+          this.startTime = Date.now();
+          return undefined;
+        case 'set_drag_mode':
+          actor.draggable = String(arg(0)) === 'draggable';
+          return undefined;
+        case 'local_list': {
+          const listName = String(arg(0));
+          this._getListContainer(actor, listName, true, true);
+          return undefined;
+        }
+        case 'list_add':
+        case 'local_list_add': {
+          const forceLocal = stmt.name.startsWith('local_');
+          const listName = String(arg(0));
+          const container = this._getListContainer(actor, listName, forceLocal, true);
+          container[listName].push(arg(1));
+          return undefined;
+        }
+        case 'list_delete':
+        case 'local_list_delete': {
+          const forceLocal = stmt.name.startsWith('local_');
+          const listName = String(arg(0));
+          const container = this._getListContainer(actor, listName, forceLocal, false);
+          this._listDelete(container, listName, arg(1));
+          return undefined;
+        }
+        case 'list_clear':
+        case 'local_list_clear': {
+          const forceLocal = stmt.name.startsWith('local_');
+          const listName = String(arg(0));
+          const container = this._getListContainer(actor, listName, forceLocal, true);
+          container[listName] = [];
+          return undefined;
+        }
+        case 'list_insert':
+        case 'local_list_insert': {
+          const forceLocal = stmt.name.startsWith('local_');
+          const listName = String(arg(0));
+          const container = this._getListContainer(actor, listName, forceLocal, true);
+          this._listInsert(container[listName], arg(1), arg(2));
+          return undefined;
+        }
+        case 'list_replace':
+        case 'local_list_replace': {
+          const forceLocal = stmt.name.startsWith('local_');
+          const listName = String(arg(0));
+          const container = this._getListContainer(actor, listName, forceLocal, false);
+          this._listReplace(container[listName], arg(1), arg(2));
+          return undefined;
+        }
+        case 'show_variable':
+        case 'show_list': {
+          const arg0 = stmt.args && stmt.args[0];
+          const rawName = arg0 && arg0.type === 'Var' ? String(arg0.name) : String(arg(0));
+          const mName =
+            stmt.name === 'show_variable'
+              ? this._resolveVarAccess(rawName, false, actor, localScope, true).name
+              : rawName;
+          this.hiddenMonitors.delete(mName);
+          this.visibleMonitors.add(mName);
+          return undefined;
+        }
+        case 'hide_variable':
+        case 'hide_list': {
+          const arg0 = stmt.args && stmt.args[0];
+          const rawName = arg0 && arg0.type === 'Var' ? String(arg0.name) : String(arg(0));
+          const mName =
+            stmt.name === 'hide_variable'
+              ? this._resolveVarAccess(rawName, false, actor, localScope, true).name
+              : rawName;
+          this.hiddenMonitors.add(mName);
+          this.visibleMonitors.delete(mName);
+          return undefined;
+        }
+        case 'stop': {
+          const opt = stmt.args.length > 0 ? String(arg(0)) : 'all';
+          if (opt === 'this script') {
+            return 'RETURN_SCRIPT';
+          }
+          if (opt === 'other scripts in sprite' || opt === 'other scripts in stage') {
+            actor._scriptGen = (actor._scriptGen || 0) + 1;
+            if (scriptCtx) scriptCtx.gen = actor._scriptGen;
+            if (this.pendingAskResolver && this._pendingAskScriptCtx && this._pendingAskScriptCtx.isStopped()) {
+              this.pendingAskResolver('');
+              this.pendingAskResolver = null;
+              this._pendingAskScriptCtx = null;
+              if (this.onAsk) this.onAsk(null);
+            }
+            return undefined;
+          }
+          this.isRunning = false;
+          this.runId++;
+          this._stopAllSounds();
+          this._cancelSpeech();
+          this._clearGreaterThanWatcher();
+          if (this.pendingAskResolver) {
+            this.pendingAskResolver('');
+            this.pendingAskResolver = null;
+          }
+          this._pendingAskScriptCtx = null;
+          if (this.onAsk) this.onAsk(null);
+          for (const a of this.actors) a.sayText = '';
+          return 'RETURN_SCRIPT';
+        }
+        default:
+          return '__ASYNC__';
+      }
+    }
+
+    async execCall(stmt, myRunId, actor = this.sprite, localScope = {}, warpMode = false, scriptCtx = null) {
+      if (!scriptCtx) scriptCtx = this._createScriptCtx(actor, myRunId);
+      const arg = (i) => this.evalExpr(stmt.args[i], actor, localScope);
+
+      if (actor.procedures && actor.procedures[stmt.name]) {
+        const proc = actor.procedures[stmt.name];
+        const childScope = { ...localScope };
+        proc.params.forEach((pName, idx) => {
+          const v = arg(idx);
+          childScope[pName] = proc.paramTypes && proc.paramTypes[idx] === 'bool' ? this._toBoolean(v) : v;
+        });
+        const isWarp = Boolean(warpMode || proc.warp);
+        if (isWarp && this._canRunSync(proc.body, actor)) {
+          const res = this._execBlockSync(proc.body, myRunId, actor, childScope, scriptCtx, Date.now() + 500);
+          if (!warpMode && proc.warp) {
+            this.render();
+            this._emitTelemetry(actor);
+          }
+          if (res === 'RETURN_SCRIPT') return 'RETURN_SCRIPT';
+          return;
+        }
+        const res = await this.execBlock(proc.body, myRunId, actor, childScope, isWarp, scriptCtx);
+        if (!warpMode && proc.warp) {
+          this.render();
+          this._emitTelemetry(actor);
+        }
+        if (res === 'RETURN_SCRIPT') return 'RETURN_SCRIPT';
+        return;
+      }
+
+      const syncHandled = this._execSyncPrimitive(stmt, myRunId, actor, localScope, scriptCtx, arg);
+      if (syncHandled !== '__ASYNC__') {
+        return syncHandled;
+      }
+
+      switch (stmt.name) {
+        case 'glide': {
+          const secs = Math.max(0, toScratchNumber(arg(0)));
+          if (stmt.args.length === 2) {
+            const pt = this._resolveTargetPoint(String(arg(1)));
+            const targetX = pt ? pt.x : actor.x;
+            const targetY = pt ? pt.y : actor.y;
+            const ok = await this._glideToCoords(actor, secs, targetX, targetY, warpMode, scriptCtx);
+            if (!ok) return 'RETURN_SCRIPT';
+          } else {
+            const ok = await this._glideToCoords(actor, secs, toScratchNumber(arg(1)), toScratchNumber(arg(2)), warpMode, scriptCtx);
+            if (!ok) return 'RETURN_SCRIPT';
+          }
+          break;
+        }
+        case 'glide_to': {
+          const secs = Math.max(0, toScratchNumber(arg(0)));
+          const pt = this._resolveTargetPoint(String(arg(1)));
+          const targetX = pt ? pt.x : actor.x;
+          const targetY = pt ? pt.y : actor.y;
+          const ok = await this._glideToCoords(actor, secs, targetX, targetY, warpMode, scriptCtx);
+          if (!ok) return 'RETURN_SCRIPT';
           break;
         }
         case 'switch_backdrop_and_wait': {
@@ -2386,64 +2907,24 @@
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
           break;
         }
-        case 'next_backdrop': {
-          const idx = (this.backdrops.indexOf(this.currentBackdrop) + 1) % this.backdrops.length;
-          this.currentBackdrop = this.backdrops[idx];
-          if (this.onBackdropChange) this.onBackdropChange(this.currentBackdrop);
-          this.triggerBackdrop(this.currentBackdrop);
-          break;
-        }
         case 'say':
         case 'think': {
           const token = (actor._sayToken = (actor._sayToken || 0) + 1);
           actor.sayType = stmt.name;
           actor.sayText = String(arg(0));
-          if (stmt.args.length >= 2) {
-            const sec = Math.max(0, Number(arg(1)));
-            actor.sayUntil = Date.now() + sec * 1000;
-            if (!warpMode) this.render();
-            const ok = await this._sleepCancellable(sec * 1000, scriptCtx);
-            if (actor._sayToken === token && this.runId === myRunId && !actor._deleted) {
-              actor.sayText = '';
-            }
-            if (!ok) return 'RETURN_SCRIPT';
-          } else {
-            actor.sayUntil = 0;
+          const sec = Math.max(0, toScratchNumber(arg(1)));
+          actor.sayUntil = Date.now() + sec * 1000;
+          if (!warpMode) this.render();
+          const ok = await this._sleepCancellable(sec * 1000, scriptCtx);
+          if (actor._sayToken === token && this.runId === myRunId && !actor._deleted) {
+            actor.sayText = '';
           }
+          if (!ok) return 'RETURN_SCRIPT';
           break;
         }
-
-        case 'play_sound':
-          this.playProjectSound(arg(0), actor).catch(() => {});
-          break;
         case 'play_sound_until_done':
           await this.playProjectSound(arg(0), actor);
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
-          break;
-        case 'stop_all_sounds':
-          this._stopAllSounds();
-          break;
-        case 'set_sound_effect': {
-          const eff = String(arg(0)).toLowerCase();
-          const val = Number(arg(1)) || 0;
-          if (!actor.soundEffects) actor.soundEffects = { pitch: 0, pan: 0 };
-          if (eff === 'pitch') actor.soundEffects.pitch = Math.max(-360, Math.min(360, val));
-          else if (eff === 'pan') actor.soundEffects.pan = Math.max(-100, Math.min(100, val));
-          else actor.soundEffects[eff] = val;
-          break;
-        }
-        case 'change_sound_effect': {
-          const eff = String(arg(0)).toLowerCase();
-          const delta = Number(arg(1)) || 0;
-          if (!actor.soundEffects) actor.soundEffects = { pitch: 0, pan: 0 };
-          const cur = Number(actor.soundEffects[eff]) || 0;
-          if (eff === 'pitch') actor.soundEffects.pitch = Math.max(-360, Math.min(360, cur + delta));
-          else if (eff === 'pan') actor.soundEffects.pan = Math.max(-100, Math.min(100, cur + delta));
-          else actor.soundEffects[eff] = cur + delta;
-          break;
-        }
-        case 'clear_sound_effects':
-          actor.soundEffects = { pitch: 0, pan: 0 };
           break;
         case 'play_drum': {
           this._playDrumSynth(arg(0), actor);
@@ -2463,36 +2944,12 @@
           if (!ok) return 'RETURN_SCRIPT';
           break;
         }
-        case 'set_instrument':
-          actor.instrument = Math.max(1, Math.min(21, Math.round(Number(arg(0))) || 1));
-          break;
-        case 'set_tempo':
-          this._setTempo(arg(0));
-          break;
-        case 'change_tempo':
-          this._setTempo(this.musicTempo + (Number(arg(0)) || 0));
-          break;
         case 'speak':
           await this._speak(arg(0), scriptCtx);
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
           break;
-        case 'set_voice': {
-          const v = String(arg(0)).toUpperCase();
-          if (['ALTO', 'TENOR', 'SQUEAK', 'GIANT', 'KITTEN'].includes(v)) this.ttsVoice = v;
-          break;
-        }
-        case 'set_language':
-          this.ttsLang = String(arg(0)) || 'en';
-          break;
-        case 'set_volume':
-          actor.volume = Math.max(0, Math.min(100, Number(arg(0))));
-          break;
-        case 'change_volume':
-          actor.volume = Math.max(0, Math.min(100, actor.volume + Number(arg(0))));
-          break;
-
         case 'wait': {
-          const ok = await this._sleepCancellable(Math.max(0, Number(arg(0)) * 1000), scriptCtx);
+          const ok = await this._sleepCancellable(Math.max(0, toScratchNumber(arg(0)) * 1000), scriptCtx);
           if (!ok) return 'RETURN_SCRIPT';
           break;
         }
@@ -2502,74 +2959,9 @@
           }
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
           break;
-        case 'broadcast':
-          this.triggerBroadcast(String(arg(0)));
-          break;
         case 'broadcast_and_wait':
           await this.triggerBroadcast(String(arg(0)));
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
-          break;
-        case 'create_clone': {
-          const cloneCount = this.actors.filter((a) => a.isClone).length;
-          if (cloneCount >= 300) break;
-          const targetName = stmt.args.length > 0 ? String(arg(0)) : 'myself';
-          const src =
-            targetName === 'myself' || targetName === '_myself_'
-              ? actor
-              : this.actors.find((a) => !a.isClone && a.name === targetName) ||
-                this.actors.find((a) => a.name === targetName) ||
-                null;
-          if (!src || src.isStage) break;
-          const clone = {
-            ...src,
-            localVars: { ...(src.localVars || {}) },
-            localLists: Object.fromEntries(
-              Object.entries(src.localLists || {}).map(([k, v]) => [k, Array.isArray(v) ? [...v] : []])
-            ),
-            effects: {
-              color: 0,
-              ghost: 0,
-              brightness: 0,
-              fisheye: 0,
-              whirl: 0,
-              pixelate: 0,
-              mosaic: 0,
-              ...(src.effects || {})
-            },
-            soundEffects: { pitch: 0, pan: 0, ...(src.soundEffects || {}) },
-            penHsl: { h: 168, s: 100, l: 50, a: 1, ...(src.penHsl || {}) },
-            layerOrder: src.layerOrder,
-            draggable: !!src.draggable,
-            _scriptGen: 0,
-            isClone: true,
-            sayText: '',
-            sayUntil: 0,
-            _deleted: false
-          };
-          const srcIdx = this.actors.indexOf(src);
-          if (srcIdx >= 0) {
-            this.actors.splice(srcIdx, 0, clone);
-          } else {
-            this.actors.push(clone);
-          }
-          this._normalizeLayerOrders();
-          this._triggerHandlersOnActor(clone, 'when_cloned', null, myRunId);
-          break;
-        }
-        case 'delete_this_clone':
-          if (actor.isClone) {
-            actor._deleted = true;
-            if (this._draggingActor === actor) this._draggingActor = null;
-            const idx = this.actors.indexOf(actor);
-            if (idx >= 0) this.actors.splice(idx, 1);
-            return 'RETURN_SCRIPT';
-          }
-          break;
-        case 'reset_timer':
-          this.startTime = Date.now();
-          break;
-        case 'set_drag_mode':
-          actor.draggable = String(arg(0)) === 'draggable';
           break;
         case 'ask': {
           const question = String(arg(0));
@@ -2593,97 +2985,6 @@
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
           break;
         }
-        case 'local_list': {
-          const listName = String(arg(0));
-          this._getListContainer(actor, listName, true, true);
-          break;
-        }
-        case 'list_add':
-        case 'local_list_add': {
-          const forceLocal = stmt.name.startsWith('local_');
-          const listName = String(arg(0));
-          const container = this._getListContainer(actor, listName, forceLocal, true);
-          container[listName].push(arg(1));
-          break;
-        }
-        case 'list_delete':
-        case 'local_list_delete': {
-          const forceLocal = stmt.name.startsWith('local_');
-          const listName = String(arg(0));
-          const container = this._getListContainer(actor, listName, forceLocal, false);
-          this._listDelete(container, listName, arg(1));
-          break;
-        }
-        case 'list_clear':
-        case 'local_list_clear': {
-          const forceLocal = stmt.name.startsWith('local_');
-          const listName = String(arg(0));
-          const container = this._getListContainer(actor, listName, forceLocal, true);
-          container[listName] = [];
-          break;
-        }
-        case 'list_insert':
-        case 'local_list_insert': {
-          const forceLocal = stmt.name.startsWith('local_');
-          const listName = String(arg(0));
-          const container = this._getListContainer(actor, listName, forceLocal, true);
-          this._listInsert(container[listName], arg(1), arg(2));
-          break;
-        }
-        case 'list_replace':
-        case 'local_list_replace': {
-          const forceLocal = stmt.name.startsWith('local_');
-          const listName = String(arg(0));
-          const container = this._getListContainer(actor, listName, forceLocal, false);
-          this._listReplace(container[listName], arg(1), arg(2));
-          break;
-        }
-        case 'show_variable':
-        case 'show_list': {
-          const arg0 = stmt.args && stmt.args[0];
-          const mName = arg0 && arg0.type === 'Var' ? String(arg0.name) : String(arg(0));
-          this.hiddenMonitors.delete(mName);
-          this.visibleMonitors.add(mName);
-          break;
-        }
-        case 'hide_variable':
-        case 'hide_list': {
-          const arg0 = stmt.args && stmt.args[0];
-          const mName = arg0 && arg0.type === 'Var' ? String(arg0.name) : String(arg(0));
-          this.hiddenMonitors.add(mName);
-          this.visibleMonitors.delete(mName);
-          break;
-        }
-        case 'stop': {
-          const opt = stmt.args.length > 0 ? String(arg(0)) : 'all';
-          if (opt === 'this script') {
-            return 'RETURN_SCRIPT';
-          }
-          if (opt === 'other scripts in sprite' || opt === 'other scripts in stage') {
-            actor._scriptGen = (actor._scriptGen || 0) + 1;
-            if (scriptCtx) scriptCtx.gen = actor._scriptGen;
-            if (this.pendingAskResolver && this._pendingAskScriptCtx && this._pendingAskScriptCtx.isStopped()) {
-              this.pendingAskResolver('');
-              this.pendingAskResolver = null;
-              this._pendingAskScriptCtx = null;
-              if (this.onAsk) this.onAsk(null);
-            }
-            break;
-          }
-          this.isRunning = false;
-          this.runId++;
-          this._stopAllSounds();
-          this._cancelSpeech();
-          this._clearGreaterThanWatcher();
-          if (this.pendingAskResolver) {
-            this.pendingAskResolver('');
-            this.pendingAskResolver = null;
-          }
-          this._pendingAskScriptCtx = null;
-          if (this.onAsk) this.onAsk(null);
-          for (const a of this.actors) a.sayText = '';
-          return 'RETURN_SCRIPT';
-        }
       }
     }
   }
@@ -2691,6 +2992,10 @@
   StagePreview.toScratchNumber = toScratchNumber;
   StagePreview.isScratchInt = isScratchInt;
   StagePreview.scratchRandom = scratchRandom;
+  StagePreview.scratchMod = scratchMod;
+  StagePreview.scratchTrig = scratchTrig;
+  StagePreview.hsbToCssRgba = hsbToCssRgba;
+  StagePreview.rgbToHsb = rgbToHsb;
   StagePreview.getCostumeMetrics = getCostumeMetrics;
   StagePreview.computeFencedPos = computeFencedPos;
   StagePreview.layoutMonitors = layoutMonitors;
@@ -2701,6 +3006,10 @@
       toScratchNumber,
       isScratchInt,
       scratchRandom,
+      scratchMod,
+      scratchTrig,
+      hsbToCssRgba,
+      rgbToHsb,
       getCostumeMetrics,
       computeFencedPos,
       layoutMonitors

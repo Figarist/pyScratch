@@ -24,7 +24,7 @@ Top-level imperative statements (e.g., calling `move(10)` or assigning `score = 
 - **Reserved keywords**: `def`, `for`, `in`, `while`, `if`, `elif`, `else`, `pass`, `and`, `or`, `not`, `True`, `False`.
 
 ### Literals & Negative Literal Folding
-- **Numbers**: Integer and floating-point literals (e.g., `10`, `0.25`). Unary `-` applied to a numeric literal (e.g., `-150`) is **constant-folded** at parse time into a negative number AST node (`[1, [4, "-150"]]`) rather than emitting `operator_subtract(0, 150)`. Unary `+` is ignored.
+- **Numbers**: Integer, floating-point, and scientific-notation literals (e.g., `10`, `0.25`, `1e-7`, `2.5E+3`). Unary `-` applied to a numeric literal (e.g., `-150`) is **constant-folded** at parse time into a negative number AST node (`[1, [4, "-150"]]`) rather than emitting `operator_subtract(0, 150)`. Unary `+` is ignored.
 - **Strings**: Single-quoted (`'...'`) or double-quoted (`"..."`), supporting the escapes `\n \t \r \b \f \v \0 \\ \' \" \xNN \uNNNN`. Any other backslash sequence (e.g. `"\d"`) is a `CompileError`; write `\\` for a literal backslash. Strings are single-line. A string matching `/^#[0-9a-fA-F]{6}$/` compiles as a Scratch color picker input (shadow type `9`) **only in colour slots** (`set_pen_color`, `touching_color`, `color_is_touching_color`); everywhere else (e.g. `say("#ff0000")`) it is ordinary text (type `10`).
 - **Booleans**: `True` and `False`. In value slots they serialize as `"true"` / `"false"` (type `10`); in boolean condition slots they compile to `operator_equals("1", "1")` and `operator_equals("1", "0")`.
 
@@ -35,7 +35,7 @@ Top-level imperative statements (e.g., calling `move(10)` or assigning `score = 
 - **Procedure Parameters**: Inside a `def proc(a, b):` body, reading `a` or `b` compiles to `argument_reporter_string_number` instead of a global variable. In `StagePreview`, procedure arguments live in a per-call `localScope` dictionary, while assignments (`x = ...`, `x += ...`) mutate `this.vars` (or `actor.localVars` when using `self.x`).
 - **Dynamic Reporter Inputs in Menu Slots**: Single-argument menu blocks (`goto`, `glide_to`, `point_towards`, `switch_costume`, `switch_backdrop`, `switch_backdrop_and_wait`, `play_sound`, `play_sound_until_done`, `touching`, `distance_to`, `key_pressed`, `attribute_of`, `create_clone`, `broadcast`, `broadcast_and_wait`, `set_pen_param`, `change_pen_param`) accept either string literals or dynamic variable/reporter expressions (`compileMenuOrExpr` / `compileBroadcastInput`).
 - **Name conflicts**: a sprite-local variable (`self.x`) may not share a name with a global (Stage) variable `x`; the compiler raises a `CompileError` ("clashes with the global variable" / "конфліктує з глобальною змінною") instead of silently shadowing.
-- **`for` loop variable**: `for i in range(n)` is a normal Scratch variable named `i` in the generated project. When the body reads `i`, the compiler emits `set i to 0` before the `repeat` and `change i by 1` as the last body block, so the `.sb3` behaves like the preview (`i = 0 … n-1`; after the loop `i == n`). The decompiler folds that pattern back into `for i in range(n)`; a body that already ends with `i += 1` is left as is. If the body never reads `i`, no counter blocks are emitted. Loop-variable names that are parameters of the enclosing `def` are not touched.
+- **`for` loop variable**: `for _ in range(n)` is a pure Scratch `repeat` loop that never binds a counter variable (this is what the decompiler emits for plain `control_repeat` blocks so user variables named `i` are never shadowed). `for i in range(n)` is a normal Scratch variable named `i` in the generated project: when the body reads `i`, the compiler emits `set i to 0` before the `repeat` and `change i by 1` as the last body block, so the `.sb3` behaves like the preview (`i = 0 … n-1`; after the loop `i == n`). The decompiler folds that exact pattern back into `for i in range(n)`. If the body never reads `i` (or uses `_`), no counter blocks are emitted.
 - **Differences from Python**: `//` is `floor(a / b)` (so `-7 // 2 == -4`, as in Python) but the division is Scratch's: dividing by zero never raises, `x / 0` is `Infinity`/`-Infinity` and `0 / 0` is `NaN` (same for `//`), `%` takes the sign of the divisor like Python and `x % 0` is `NaN`. All numbers are IEEE-754 doubles, so integers are exact only up to 2^53 (no arbitrary-precision `int`). `and`/`or` always evaluate both sides and return booleans, not operands. Strings and numbers are compared Scratch-style (case-insensitive, numeric when both look numeric). Variables are not block-scoped: a bare name is always a global variable (never local to `def` or `if`), only `self.name`, `local_list(...)` and procedure parameters are local. There is no `None`, tuple, dict, slicing or `in` operator for values (use `contains()` / `list_contains()`).
 - **1-Based Indexing**: `list_item`, `list_index_of`, `list_delete`, `list_insert`, `list_replace`, their `local_list_*` counterparts, and `letter_of` use **1-based indexing**, matching Scratch 3.0.
 
@@ -297,14 +297,14 @@ Using any `pen_*` statement automatically flags `usesPen = true` and appends `"p
 | Python DSL | Scratch 3.0 Opcode | Inputs | Notes |
 | --- | --- | --- | --- |
 | `pen_clear()` | `pen_clear` | — | Clears all pen strokes and stamps from the stage pen layer. |
-| `pen_stamp()` | `pen_stamp` | — | Stamps the sprite's current costume onto the pen layer. |
-| `pen_down()` | `pen_penDown` | — | Stamps a dot at the current position (as in Scratch) and enables continuous line drawing as the sprite moves/glides. |
+| `pen_stamp()` | `pen_stamp` | — | Stamps the sprite's current costume onto the pen layer (even while hidden, matching Scratch 3.0). |
+| `pen_down()` | `pen_penDown` | — | Stamps a circular dot at the current position (as in Scratch) and enables continuous line drawing as the sprite moves/glides. |
 | `pen_up()` | `pen_penUp` | — | Lifts the pen to stop drawing while moving. |
-| `set_pen_color(color)` | `pen_setPenColorToColor` | `COLOR` | Hex color string (e.g., `"#00ffcc"`) compiles as Scratch color shadow type `9` and syncs `actor.penHsl`. |
-| `set_pen_param(param, val)` | `pen_setPenColorParamTo` | `COLOR_PARAM` (`pen_menu_colorParam` or expr), `VALUE` | Supports `"color"`, `"saturation"`, `"brightness"`, and `"transparency"` in both `.sb3` and `StagePreview` (`penHsl`). |
-| `change_pen_param(param, delta)` | `pen_changePenColorParamBy` | `COLOR_PARAM` (`pen_menu_colorParam` or expr), `VALUE` | Increments pen color/saturation/brightness/transparency in both `.sb3` and `StagePreview`. |
-| `set_pen_size(size)` | `pen_setPenSizeTo` | `SIZE` | Sets stroke width in pixels (`>= 1` in `StagePreview`). |
-| `change_pen_size(delta)` | `pen_changePenSizeBy` | `SIZE` | Adjusts stroke width (`>= 1` clamped in `StagePreview`). |
+| `set_pen_color(color)` | `pen_setPenColorToColor` | `COLOR` | Hex color string (e.g., `"#00ffcc"`) or numeric 24-bit RGB / 32-bit ARGB expression (`r*65536 + g*256 + b`). Syncs Scratch HSB/HSV `actor.penHsb`. |
+| `set_pen_param(param, val)` | `pen_setPenColorParamTo` | `COLOR_PARAM` (`pen_menu_colorParam` or expr), `VALUE` | Supports `"color"`, `"saturation"`, `"brightness"`, and `"transparency"` using exact Scratch 3.0 HSB/HSV (`penHsb`). |
+| `change_pen_param(param, delta)` | `pen_changePenColorParamBy` | `COLOR_PARAM` (`pen_menu_colorParam` or expr), `VALUE` | Increments pen color/saturation/brightness/transparency using Scratch 3.0 HSB/HSV. |
+| `set_pen_size(size)` | `pen_setPenSizeTo` | `SIZE` | Sets stroke width in pixels (`1..1200` clamped in `StagePreview`). |
+| `change_pen_size(delta)` | `pen_changePenSizeBy` | `SIZE` | Adjusts stroke width (`1..1200` clamped in `StagePreview`). |
 
 ```python
 @when_flag_clicked
@@ -384,6 +384,7 @@ Every global `list_*` helper has a sprite-local counterpart `local_list_*` that 
 | `list_clear(list)` | `local_list_clear(list)` | `data_deletealloflist` | Field `LIST` | Clears all items from `list`. |
 | `list_insert(list, index, item)` | `local_list_insert(list, index, item)` | `data_insertatlist` | Field `LIST`, inputs `INDEX`, `ITEM` | Inserts `item` at 1-based `index` (`"last"`, `"random"` supported in `StagePreview`). |
 | `list_replace(list, index, item)` | `local_list_replace(list, index, item)` | `data_replaceitemoflist` | Field `LIST`, inputs `INDEX`, `ITEM` | Replaces element at 1-based `index` (`"last"`, `"random"`, `"all"` supported in `StagePreview`). |
+| `list_contents(list)` | `local_list_contents(list)` | `data_listcontents` / `[13, name, id]` | Field `LIST` | Reporter returning all list items joined (without spaces if all items are single-character strings, otherwise space-separated, matching Scratch 3.0). |
 | `list_item(list, index)` | `local_list_item(list, index)` | `data_itemoflist` | Field `LIST`, input `INDEX` | Reporter returning element at 1-based `index` (`"last"`, `"random"`, `"all"` supported; `""` if out of bounds). |
 | `list_length(list)` | `local_list_length(list)` | `data_lengthoflist` | Field `LIST` | Reporter returning number of items in `list`. |
 | `list_contains(list, item)` | `local_list_contains(list, item)` | `data_listcontainsitem` | Field `LIST`, input `ITEM` | Boolean reporter checking whether `list` contains `item` (case-insensitive). |

@@ -269,7 +269,7 @@
         <button type="button" class="category-item" data-category="translate" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">번역</span></button>
           </nav>
 
-          <div class="flyout" id="quick-palette" data-i18n-title="palette_title" title="클릭하여 커서 위치에 명령어 삽입">
+          <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="클릭하여 커서 위치에 명령어 삽입">
         <section class="flyout-group hidden" data-group="motion" aria-labelledby="fh-motion">
           <h3 class="flyout-title" id="fh-motion" data-l10n="cat_motion">동작</h3>
           <button type="button" class="palette-chip" data-insert="move(10)">move(10)</button>
@@ -447,11 +447,11 @@
           </div>
 
           <div class="code-col">
-            <div class="editor-wrap">
+            <div class="editor-wrap notranslate" translate="no">
               <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
               <div class="code-stage">
-                <pre id="code-highlight" aria-hidden="true"></pre>
-                <textarea id="code-editor" spellcheck="false" autocomplete="off" autocapitalize="off" data-l10n-aria="code_editor" aria-label="Python 코드 에디터"></textarea>
+                <pre id="code-highlight" class="notranslate" translate="no" aria-hidden="true"></pre>
+                <textarea id="code-editor" class="notranslate" translate="no" spellcheck="false" autocomplete="off" autocapitalize="off" data-l10n-aria="code_editor" aria-label="Python 코드 에디터"></textarea>
               </div>
             </div>
 

@@ -115,7 +115,9 @@
         }
         // 13: list [13, listName, listId]
         if (type === 13) {
-          return JSON.stringify(String(val[1]));
+          const listName = String(val[1]);
+          const fn = isLocalList(listName, val[2]) ? 'local_list_contents' : 'list_contents';
+          return `${fn}(${JSON.stringify(listName)})`;
         }
       }
       return '0';
@@ -188,6 +190,15 @@
           case 'argument_reporter_string_number':
           case 'argument_reporter_boolean':
             return sanitizeIdent(readField(b, 'VALUE', 'arg'), 'arg');
+          case 'data_variable': {
+            const [vName, vId] = readFieldWithId(b, 'VARIABLE', 'var');
+            return formatVarName(vName, vId);
+          }
+          case 'data_listcontents': {
+            const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
+            const fn = isLocalList(listName, listId) ? 'local_list_contents' : 'list_contents';
+            return `${fn}(${JSON.stringify(listName)})`;
+          }
         case 'motion_xposition':
           return 'x_position()';
         case 'motion_yposition':
@@ -243,7 +254,7 @@
         case 'operator_subtract': {
           const n1 = readInput(b, 'NUM1');
           const n2 = readInput(b, 'NUM2');
-          if (n1 === '0') return `-${n2}`;
+          if (n1 === '0') return n2.startsWith('-') ? `-(${n2})` : `-${n2}`;
           return `(${n1} - ${n2})`;
         }
         case 'operator_multiply':
@@ -614,6 +625,18 @@
           case 'pen_changePenSizeBy':
             lines.push(`${pad}change_pen_size(${readInput(b, 'SIZE')})`);
             break;
+          case 'pen_setPenHueToNumber':
+            lines.push(`${pad}set_pen_param("color", (${readInput(b, 'HUE')} / 2))`);
+            break;
+          case 'pen_changePenHueBy':
+            lines.push(`${pad}change_pen_param("color", (${readInput(b, 'HUE')} / 2))`);
+            break;
+          case 'pen_setPenShadeToNumber':
+            lines.push(`${pad}set_pen_param("brightness", ${readInput(b, 'SHADE')})`);
+            break;
+          case 'pen_changePenShadeBy':
+            lines.push(`${pad}change_pen_param("brightness", ${readInput(b, 'SHADE')})`);
+            break;
 
           case 'control_wait':
             lines.push(`${pad}wait(${readInput(b, 'DURATION')})`);
@@ -739,7 +762,7 @@
 
           case 'procedures_call': {
             const mut = b.mutation || {};
-            const fnName = extractProcName(mut.proccode);
+            const fnName = procNameByCode.get(mut.proccode) || extractProcName(mut.proccode);
             let argIds = [];
             try {
               argIds = JSON.parse(mut.argumentids || '[]');
@@ -760,19 +783,24 @@
             const bodyLines = sub ? decompileChain(sub, indent + 1, visited) : [`${pad}    pass`];
             // Recognise the counter pattern the compiler emits for "for i in range(n)":
             //   set i to 0 / repeat n { ...; change i by 1 }  ->  for i in range(n): ...
+            // Plain Scratch repeat loops that do NOT match this exact pattern emit "for _ in range(n):"
+            // so they never shadow or overwrite a user's own "i" variable (common in 3D/list loops).
             const initLine = `${pad}i = 0`;
             const incLine = `${pad}    i += 1`;
+            let loopVar = '_';
             if (
               lines.length > 0 &&
               lines[lines.length - 1] === initLine &&
               bodyLines.length > 1 &&
               bodyLines[bodyLines.length - 1] === incLine &&
-              bodyLines.slice(0, -1).some((ln) => /(^|[^\w.])i(?!\w)/.test(ln.replace(/"(?:[^"\\]|\\.)*"/g, '""')))
+              bodyLines.slice(0, -1).some((ln) => /(^|[^\w.])i(?!\w)/.test(ln.replace(/"(?:[^"\\]|\\.)*"/g, '""'))) &&
+              !bodyLines.slice(0, -1).some((ln) => /^\s*i\s*(\+=|-=|\*=|\/=|=[^=])/.test(ln))
             ) {
               lines.pop();
               bodyLines.pop();
+              loopVar = 'i';
             }
-            lines.push(`${pad}for i in range(${times}):`);
+            lines.push(`${pad}for ${loopVar} in range(${times}):`);
             lines.push(...bodyLines);
             break;
           }
@@ -813,6 +841,19 @@
       return candidate;
     };
 
+    // Pre-allocate unique Python names for every custom procedure so procedures_call
+    // resolves colliding proccodes (e.g. "draw %s line" vs "draw %s tri") to the right def.
+    const procNameByCode = new Map();
+    for (const [, hat] of topBlocks) {
+      if (hat.opcode !== 'procedures_definition') continue;
+      const protoId = hat.inputs && hat.inputs.custom_block ? hat.inputs.custom_block[1] : null;
+      const proto = protoId ? blocks[protoId] : null;
+      const mut = (proto && proto.mutation) || {};
+      if (mut.proccode && !procNameByCode.has(mut.proccode)) {
+        procNameByCode.set(mut.proccode, allocFnName(extractProcName(mut.proccode)));
+      }
+    }
+
     for (const [rootId, hat] of topBlocks) {
       currentRoot = rootId;
       const partsMark = parts.length;
@@ -833,7 +874,7 @@
         const protoId = hat.inputs && hat.inputs.custom_block ? hat.inputs.custom_block[1] : null;
         const proto = protoId ? blocks[protoId] : null;
         const mut = (proto && proto.mutation) || {};
-        const fnName = allocFnName(extractProcName(mut.proccode));
+        const fnName = (mut.proccode && procNameByCode.get(mut.proccode)) || allocFnName(extractProcName(mut.proccode));
         let argNames = [];
         try {
           argNames = JSON.parse(mut.argumentnames || '[]').map((n) => sanitizeIdent(n, 'arg'));
@@ -1242,7 +1283,7 @@
     return { label, opcode: b.opcode, category, line: b._line || null };
   }
 
-  const api = { decompileTarget, formatBlockUk, formatBlock: formatBlockUk, extractProcName };
+  const api = { decompileTarget, formatBlockUk, formatBlock: formatBlockUk, extractProcName, sanitizeIdent };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {

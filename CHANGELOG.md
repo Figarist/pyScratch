@@ -5,6 +5,30 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.5.0] - 2026-11-29
+
+### Fixed
+- **3D & Pen Rendering Parity (`js/preview.js`)**:
+  - Switched Pen color model from CSS HSL to exact Scratch 3.0 HSB/HSV (`hsbToCssRgba` / `rgbToHsb`), fixing white-washed flares (`brightness=100` in HSL became `#FFFFFF` instead of vivid hue).
+  - Fixed `pen_down()` single-point dot rendering using `arc() + fill()` (with fallback for minimal mocks), so Pen-based 3D spheres and point clouds render instead of disappearing as zero-length strokes.
+  - Added numeric 24-bit RGB and 32-bit ARGB color parsing (`_parseColorToRgba`) for `set_pen_color()`, `touching_color()`, and `color_is_touching_color()`.
+  - Fixed `pen_stamp()` to stamp hidden sprites (`visible: true` override) like Scratch 3.0, and clamped `penSize` to Scratch's `1..1200` range.
+- **Scratch 3.0 Math, Reporters & Dynamic Size Clamping (`js/preview.js`)**:
+  - Replaced JS `%` with Euclidean `scratchMod`, updated `/` by `0` to return `Infinity`/`-Infinity`/`NaN`, increased `sin`/`cos`/`tan` precision to 10 decimals with `tan(90) = Infinity` / `tan(270) = -Infinity`, and preserved full floating-point precision in `x_position()`, `y_position()`, `direction()`, `size()`, `distance_to()`, and `attribute_of()`.
+  - Implemented dynamic costume-based `set_size` / `change_size` clamping (supporting the 0×0 / big-costume 3D trick).
+- **Zero-Promise Synchronous `@warp` Fast-Path (`js/preview.js`)**:
+  - Added `_canRunSync`, `_execBlockSync`, and `_execSyncPrimitive` so `@warp` procedures without async waits execute synchronously without per-statement Promise microtasks (with a 500 ms safety deadline), and removed per-statement `render()`/`_emitTelemetry()` spam outside loops.
+- **Complex `.sb3` Decompiler & Compiler Parity (`js/decompiler.js`, `js/compiler.js`)**:
+  - Decompiler now emits `for _ in range(n):` for plain `control_repeat` blocks (preserving `for i in range(n):` only when strictly matching the compiler's counter fold), preventing shadowing of user variables named `i` (e.g., `i = -1; i += 2` in 3D vertex loops).
+  - Preserved original Scratch variable names containing spaces or punctuation (`"Cam Z"`, `"Cam Dir"`) across decompile → recompile and in `StagePreview` (`_resolveVarAccess`, monitors), preventing duplicate variables and desynced monitors.
+  - Added `list_contents(name)` / `local_list_contents(name)` (`[13, listName, listId]` & `data_listcontents`), `data_variable` reporter support, legacy Scratch 2.0 Pen opcodes (`pen_setPenHueToNumber`, `pen_changePenHueBy`, `pen_setPenShadeToNumber`, `pen_changePenShadeBy`), double-minus guard `-(-x)` in `operator_subtract`, and a `procNameByCode` pre-pass resolving colliding procedure name prefixes.
+  - Added scientific notation literals (`1e-7`, `2.5E+3`), `"other scripts in stage"` in `stop()`, and printable punctuation keys in `KEY_OPTIONS` (`js/compiler.js`).
+- **Browser Auto-Translate Protection (`index.html`, `en/`, `ru/`, `pl/`, `ko/`)**:
+  - Added `translate="no" class="notranslate"` to the code editor (`#code-editor`, `#code-highlight`, `.editor-wrap`) and command palette (`#quick-palette`) across all 5 locale pages so browser auto-translate cannot mangle Python keywords or commands.
+
+### Added
+- **Tests (`test/test_roundtrip.js`)**: Added Suite 17 covering all 3D/Pen, HSB, numeric RGB/ARGB, `pen_down` dot, hidden `pen_stamp`, `for _ in range` non-shadowing, `"Cam Z"` sanitized variable preservation, scientific notation, `list_contents`, `proccode` collisions, Euclidean `mod`, trig precision, `1/0 = Infinity`, dynamic `set_size`, synchronous `@warp` 2100-iteration performance, and 5-locale `notranslate` HTML checks. The test suite now has 17 sections.
+
 ## [1.4.1] - 2026-11-26
 
 ### Added
