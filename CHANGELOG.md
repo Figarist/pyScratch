@@ -5,6 +5,15 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.5.2] - 2026-11-29
+
+### Fixed
+- **Empty Boolean Condition Slots (`js/decompiler.js`)**: Empty `control_if`, `control_if_else`, `control_repeat_until`, `control_wait_until`, and `operator_not` condition inputs now decompile as `False` instead of `0`, preventing `CompileError` when recompiling Scratch `.sb3` projects with disabled/empty condition blocks.
+- **Prototype-Safe Variable & Procedure Storage (`js/preview.js`)**: Initialized `vars`, `lists`, `localVars`, `localLists`, and `procedures` with `Object.create(null)` and guarded `Var` reads with `hasOwnProperty`, eliminating `Object.prototype` leaks (`toString`, `constructor`, `valueOf`).
+- **Signed Infinity Comparisons (`js/preview.js`)**: `_toNumericIfValid()` now accepts `Infinity` and `-Infinity` instead of falling back to string comparison (`-Infinity < -100` now evaluates to `true`, matching Scratch 3.0).
+- **Custom Procedure & Sanitized Variable Collision Protection (`js/decompiler.js`)**: Reserved all built-in DSL command/reporter names in `usedFnNames` so a custom block named `move` decompiles as `def move_2(...)` without hijacking `motion_movesteps`, and added per-scope `varId` deduplication so colliding sanitized names (`"a b"` vs `"a-b"`) emit distinct identifiers (`a_b`, `a_b_2`).
+- **4-Way Version Sync & Cache-Busting (`index.html`, `en/`, `ru/`, `pl/`, `ko/`, `test/test_roundtrip.js`)**: Updated `?v=1.5.2` across all 5 locale pages and added a Suite 17 gate enforcing `package.json` === `sb3Bridge.js` === `app.js` === 5 HTML `?v=`.
+
 ## [1.5.1] - 2026-11-29
 
 ### Fixed

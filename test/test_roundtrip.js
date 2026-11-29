@@ -1995,8 +1995,12 @@ def main():
       assert.strictEqual(simM.sprite.currentCostume, 2, 'switch_costume(0) must wrap cyclically to last costume (idx 2)');
     }
 
-    // 17.6 All 5 locale HTML pages protect editor and command palette with translate="no" / notranslate + ?v= cache-busting
+    // 17.6 All 5 locale HTML pages protect editor and command palette with translate="no" / notranslate + 4-way version sync
     const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+    const sb3Src = fs.readFileSync(path.join(__dirname, '..', 'js', 'sb3Bridge.js'), 'utf8');
+    const appSrc17 = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+    assert(sb3Src.includes(`agent: 'pyScratch-${pkgVer}'`), `sb3Bridge.js meta.agent must match package.json ${pkgVer}`);
+    assert(appSrc17.includes(`DECOMPILER_VERSION = '${pkgVer}'`), `app.js DECOMPILER_VERSION must match package.json ${pkgVer}`);
     for (const rel of ['index.html', 'en/index.html', 'ru/index.html', 'pl/index.html', 'ko/index.html']) {
       const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
       assert(/<div[^>]*id="quick-palette"[^>]*translate="no"/.test(html), `${rel} #quick-palette must have translate="no"`);
@@ -2004,6 +2008,44 @@ def main():
       assert(/<textarea[^>]*id="code-editor"[^>]*translate="no"/.test(html), `${rel} #code-editor must have translate="no"`);
       assert(html.includes(`preview.js?v=${pkgVer}`), `${rel} must cache-bust preview.js with ?v=${pkgVer}`);
       assert(html.includes(`style.css?v=${pkgVer}`), `${rel} must cache-bust style.css with ?v=${pkgVer}`);
+    }
+
+    // 17.7 Swarm Audit v1.5.2 regressions (S1..S5): empty conditions, prototype safety, -Infinity, builtin proc collision, colliding sanitized vars
+    {
+      const pS = createDefaultProject();
+      const sSt = pS.projectJson.targets[0];
+      const sSp = pS.projectJson.targets[1];
+      sSt.variables.v_ab1 = ['a b', 10];
+      sSt.variables.v_ab2 = ['a-b', 20];
+      sSp.blocks = {
+        d_mv: { opcode: 'procedures_definition', next: 'd_body', parent: null, inputs: { custom_block: [1, 'p_mv'] }, fields: {}, shadow: false, topLevel: true, x: 0, y: 0 },
+        p_mv: { opcode: 'procedures_prototype', next: null, parent: 'd_mv', inputs: {}, fields: {}, shadow: true, topLevel: false,
+          mutation: { proccode: 'move %s', argumentids: '["a1"]', argumentnames: '["d"]', argumentdefaults: '[""]', warp: 'false' } },
+        d_body: { opcode: 'motion_changexby', next: null, parent: 'd_mv', inputs: { DX: [1, [4, '1']] }, fields: {}, shadow: false, topLevel: false },
+        h1: { opcode: 'event_whenflagclicked', next: 'if_e', parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 0, y: 120 },
+        if_e: { opcode: 'control_if', next: 'ru_e', parent: 'h1', inputs: { SUBSTACK: [2, 'mv_real'] }, fields: {}, shadow: false, topLevel: false },
+        mv_real: { opcode: 'motion_movesteps', next: null, parent: 'if_e', inputs: { STEPS: [1, [4, '10']] }, fields: {}, shadow: false, topLevel: false },
+        ru_e: { opcode: 'control_repeat_until', next: 'c_mv', parent: 'if_e', inputs: { SUBSTACK: [2, 'sv1'] }, fields: {}, shadow: false, topLevel: false },
+        sv1: { opcode: 'data_setvariableto', next: 'sv2', parent: 'ru_e', inputs: { VALUE: [1, [4, '1']] }, fields: { VARIABLE: ['a b', 'v_ab1'] }, shadow: false, topLevel: false },
+        sv2: { opcode: 'data_setvariableto', next: null, parent: 'sv1', inputs: { VALUE: [1, [4, '2']] }, fields: { VARIABLE: ['a-b', 'v_ab2'] }, shadow: false, topLevel: false },
+        c_mv: { opcode: 'procedures_call', next: null, parent: 'ru_e', inputs: { a1: [1, [4, '5']] }, fields: {}, shadow: false, topLevel: false,
+          mutation: { proccode: 'move %s', argumentids: '["a1"]', warp: 'false' } }
+      };
+      const decS = decompileTarget(sSp, sSt);
+      assert(decS.includes('if False:'), 'S1: empty control_if condition must decompile to if False:');
+      assert(decS.includes('while not (False):'), 'S1: empty control_repeat_until must decompile to while not (False):');
+      assert(decS.includes('def move_2(d):') && decS.includes('move_2(5)') && decS.includes('move(10)'), 'S4: custom proc named "move" must rename to move_2 without hijacking motion_movesteps');
+      assert(decS.includes('a_b = 1') && decS.includes('a_b_2 = 2'), 'S5: colliding sanitized vars ("a b" vs "a-b") must emit distinct idents a_b and a_b_2');
+      const recS = compileToScratch(decS, sSp, sSt, pS.projectJson);
+      assert(Object.values(recS.blocks).some((b) => b.opcode === 'motion_movesteps'), 'S4: motion_movesteps must survive recompile');
+      assert(Object.values(recS.blocks).some((b) => b.opcode === 'procedures_call'), 'S4: procedures_call must survive recompile');
+
+      const simS = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      assert.strictEqual(simS.evalExpr({ type: 'Var', name: 'toString' }, simS.sprite, {}), 0, 'S2: Var "toString" must return 0, not Object.prototype.toString');
+      assert.strictEqual(simS.evalExpr({ type: 'Var', name: 'constructor' }, simS.sprite, {}), 0, 'S2: Var "constructor" must return 0');
+      assert.strictEqual(simS.sprite.procedures.toString, undefined, 'S2: actor.procedures must have null prototype');
+      assert.strictEqual(simS._compareValues(-Infinity, -100) < 0, true, 'S3: -Infinity < -100 must be true');
+      assert.strictEqual(simS._compareValues(Infinity, 100) > 0, true, 'S3: Infinity > 100 must be true');
     }
   }
 

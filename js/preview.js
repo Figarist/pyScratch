@@ -821,8 +821,8 @@
       }
       if (this.onAsk) this.onAsk(null);
 
-      this.vars = {};
-      this.lists = {};
+      this.vars = Object.create(null);
+      this.lists = Object.create(null);
       this._sanitizedGlobalVars = new Map();
       this.currentBackdrop = this.backdrops[0] || 'space_bg';
       this.actors = [];
@@ -889,19 +889,19 @@
         sayType: 'say',
         sayUntil: 0,
         volume: 100,
-        localVars: {},
-        localLists: {},
+        localVars: Object.create(null),
+        localLists: Object.create(null),
         _sanitizedLocalVars: new Map(),
         _scriptGen: 0,
         _deleted: false,
         ast: [],
-        procedures: {}
+        procedures: Object.create(null)
       };
     }
 
     _createActorFromTarget(t) {
-      const localVars = {};
-      const localLists = {};
+      const localVars = Object.create(null);
+      const localLists = Object.create(null);
       const sanitizedLocalVars = new Map();
       if (!t.isStage) {
         for (const [, v] of Object.entries(t.variables || {})) {
@@ -944,7 +944,7 @@
         _scriptGen: 0,
         _deleted: false,
         ast: [],
-        procedures: {}
+        procedures: Object.create(null)
       };
     }
 
@@ -1180,7 +1180,7 @@
 
     _prepareActorAst(actor, ast) {
       actor.ast = ast || [];
-      actor.procedures = {};
+      actor.procedures = Object.create(null);
       for (const node of actor.ast) {
         if (node.type === 'ProcDef') {
           actor.procedures[node.fnName] = node;
@@ -1729,12 +1729,12 @@
     }
 
     _toNumericIfValid(val) {
-      if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+      if (typeof val === 'number') return Number.isNaN(val) ? NaN : val;
       if (typeof val === 'boolean' || val === null || val === undefined) return NaN;
       const s = String(val).trim();
       if (s === '') return NaN;
       const n = Number(s);
-      return Number.isFinite(n) ? n : NaN;
+      return Number.isNaN(n) ? NaN : n;
     }
 
     _equalsValues(a, b) {
@@ -1773,9 +1773,13 @@
           const acc = this._resolveVarAccess(expr.name, expr.isLocal, actor, localScope, false);
           if (acc.target === 'scope') return localScope[acc.name];
           if (acc.target === 'local') {
-            return actor.localVars[acc.name] !== undefined ? actor.localVars[acc.name] : 0;
+            return actor.localVars && Object.prototype.hasOwnProperty.call(actor.localVars, acc.name)
+              ? actor.localVars[acc.name]
+              : 0;
           }
-          return this.vars[acc.name] !== undefined ? this.vars[acc.name] : 0;
+          return this.vars && Object.prototype.hasOwnProperty.call(this.vars, acc.name)
+            ? this.vars[acc.name]
+            : 0;
         }
         case 'UnaryOp':
           if (expr.op === '-') return -toScratchNumber(this.evalExpr(expr.expr, actor, localScope));
@@ -2694,12 +2698,15 @@
                 this.actors.find((a) => a.name === targetName) ||
                 null;
           if (!src || src.isStage) return undefined;
+          const cloneLocalVars = Object.assign(Object.create(null), src.localVars || {});
+          const cloneLocalLists = Object.create(null);
+          for (const [k, v] of Object.entries(src.localLists || {})) {
+            cloneLocalLists[k] = Array.isArray(v) ? [...v] : [];
+          }
           const clone = {
             ...src,
-            localVars: { ...(src.localVars || {}) },
-            localLists: Object.fromEntries(
-              Object.entries(src.localLists || {}).map(([k, v]) => [k, Array.isArray(v) ? [...v] : []])
-            ),
+            localVars: cloneLocalVars,
+            localLists: cloneLocalLists,
             effects: {
               color: 0,
               ghost: 0,

@@ -41,6 +41,33 @@
     return String(proccode || '').match(/%[sb]/g) || [];
   }
 
+  const DSL_BUILTIN_NAMES = new Set([
+    'move', 'turn_right', 'turn_left', 'goto', 'goto_random', 'goto_mouse', 'glide', 'glide_to',
+    'set_x', 'set_y', 'change_x', 'change_y', 'point_in_direction', 'point_towards',
+    'if_on_edge_bounce', 'set_rotation_style', 'switch_backdrop', 'switch_backdrop_and_wait',
+    'next_backdrop', 'switch_costume', 'next_costume', 'say', 'think', 'show', 'hide',
+    'set_size', 'change_size', 'go_to_layer', 'change_layer', 'set_effect', 'change_effect',
+    'clear_effects', 'play_sound', 'play_sound_until_done', 'stop_all_sounds', 'set_volume',
+    'change_volume', 'set_sound_effect', 'change_sound_effect', 'clear_sound_effects',
+    'pen_clear', 'pen_stamp', 'pen_down', 'pen_up', 'set_pen_color', 'set_pen_param',
+    'change_pen_param', 'set_pen_size', 'change_pen_size', 'wait', 'wait_until', 'stop',
+    'create_clone', 'delete_this_clone', 'ask', 'reset_timer', 'set_drag_mode', 'broadcast',
+    'broadcast_and_wait', 'show_variable', 'hide_variable', 'show_list', 'hide_list',
+    'local_list', 'list_add', 'list_delete', 'list_clear', 'list_insert', 'list_replace',
+    'list_item', 'list_length', 'list_contains', 'list_index_of', 'list_contents',
+    'local_list_add', 'local_list_delete', 'local_list_clear', 'local_list_insert',
+    'local_list_replace', 'local_list_item', 'local_list_length', 'local_list_contains',
+    'local_list_index_of', 'local_list_contents', 'play_drum', 'rest', 'play_note',
+    'set_instrument', 'set_tempo', 'change_tempo', 'speak', 'set_voice', 'set_language',
+    'translate', 'language', 'tempo', 'x_position', 'y_position', 'direction', 'size',
+    'costume_number', 'costume_name', 'backdrop_number', 'backdrop_name', 'volume', 'answer',
+    'mouse_x', 'mouse_y', 'mouse_down', 'timer', 'loudness', 'username', 'days_since_2000',
+    'current_time', 'attribute_of', 'key_pressed', 'touching', 'touching_color',
+    'color_is_touching_color', 'distance_to', 'random', 'join', 'letter_of', 'length_of',
+    'len', 'contains', 'round_num', 'round', 'math_op', 'abs', 'floor', 'ceil', 'ceiling',
+    'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'pow10'
+  ]);
+
   function createBlockReader(blocks, target = null, stageTarget = null, onUnknown = null) {
     function isLocalVar(varName, varId) {
       if (!target || target.isStage || !target.variables) return false;
@@ -56,9 +83,37 @@
       return Object.values(target.lists).some((l) => l && l[0] === listName);
     }
 
+    function buildVarIdentMap(varTable) {
+      const byId = new Map();
+      const byName = new Map();
+      const used = new Set();
+      for (const [id, entry] of Object.entries(varTable || {})) {
+        if (!entry) continue;
+        const rawName = String(entry[0] || '');
+        const base = sanitizeIdent(rawName, 'var');
+        let candidate = base;
+        let suffix = 2;
+        while (used.has(candidate)) {
+          candidate = `${base}_${suffix++}`;
+        }
+        used.add(candidate);
+        byId.set(id, candidate);
+        if (!byName.has(rawName)) byName.set(rawName, candidate);
+      }
+      return { byId, byName };
+    }
+
+    const globalVarMap = buildVarIdentMap(stageTarget && stageTarget.variables);
+    const localVarMap = buildVarIdentMap(target && !target.isStage ? target.variables : null);
+
     function formatVarName(varName, varId) {
-      const ident = sanitizeIdent(varName, 'var');
-      return isLocalVar(varName, varId) ? `self.${ident}` : ident;
+      const local = isLocalVar(varName, varId);
+      const map = local ? localVarMap : globalVarMap;
+      const ident =
+        (varId && map.byId.get(varId)) ||
+        map.byName.get(String(varName || '')) ||
+        sanitizeIdent(varName, 'var');
+      return local ? `self.${ident}` : ident;
     }
 
     function readFieldWithId(block, name, fallback = '') {
@@ -287,7 +342,8 @@
               return `(${readInput(inner, 'OPERAND1')} >= ${readInput(inner, 'OPERAND2')})`;
             }
           }
-          return `not (${readInput(b, 'OPERAND')})`;
+          const operandExpr = b.inputs && b.inputs.OPERAND && b.inputs.OPERAND[1] ? readInput(b, 'OPERAND') : 'False';
+          return `not (${operandExpr})`;
         }
         case 'sensing_keypressed':
           return `key_pressed(${readMenuOrExpr(b, 'KEY_OPTION', 'KEY_OPTION', 'space')})`;
@@ -419,10 +475,15 @@
     const parts = [];
     parts.push(tr('dec_header', { kind: target.isStage ? tr('dec_kind_stage_script') : tr('dec_kind_sprite_script'), name: target.name }));
 
+    function readCondition(b, inputName = 'CONDITION') {
+      if (!b || !b.inputs || !b.inputs[inputName] || !b.inputs[inputName][1]) return 'False';
+      return readInput(b, inputName);
+    }
+
     function decompileIf(b, indent, keyword = 'if', visited = new Set()) {
       const lines = [];
       const pad = '    '.repeat(indent);
-      lines.push(`${pad}${keyword} ${readInput(b, 'CONDITION')}:`);
+      lines.push(`${pad}${keyword} ${readCondition(b, 'CONDITION')}:`);
       const sub1 = b.inputs && b.inputs.SUBSTACK ? b.inputs.SUBSTACK[1] : null;
       lines.push(...(sub1 ? decompileChain(sub1, indent + 1, visited) : [`${pad}    pass`]));
 
@@ -642,7 +703,7 @@
             lines.push(`${pad}wait(${readInput(b, 'DURATION')})`);
             break;
           case 'control_wait_until':
-            lines.push(`${pad}wait_until(${readInput(b, 'CONDITION')})`);
+            lines.push(`${pad}wait_until(${readCondition(b, 'CONDITION')})`);
             break;
           case 'control_stop':
             lines.push(`${pad}stop(${JSON.stringify(readField(b, 'STOP_OPTION', 'all'))})`);
@@ -811,7 +872,7 @@
             break;
           }
           case 'control_repeat_until': {
-            lines.push(`${pad}while not (${readInput(b, 'CONDITION')}):`);
+            lines.push(`${pad}while not (${readCondition(b, 'CONDITION')}):`);
             const sub = b.inputs && b.inputs.SUBSTACK ? b.inputs.SUBSTACK[1] : null;
             lines.push(...(sub ? decompileChain(sub, indent + 1, visited) : [`${pad}    pass`]));
             break;
@@ -830,7 +891,7 @@
       return lines;
     }
 
-    const usedFnNames = new Set();
+    const usedFnNames = new Set(DSL_BUILTIN_NAMES);
     const allocFnName = (baseName) => {
       let candidate = baseName;
       let suffix = 2;
