@@ -1977,14 +1977,33 @@ def main():
       simM.sprite.currentCostume = 0;
       const clamped = simM._clampActorSize(simM.sprite, 2000);
       assert.strictEqual(clamped, 2000, '0x0 costume must allow set_size(2000) without 500% cap');
+      assert.deepStrictEqual(simM._getActorHalfSize(simM.sprite), { halfW: 0, halfH: 0 }, '0x0 SVG must have 0x0 half-size');
+
+      // H3 & H4: Scratch boolean-number equality & _toBoolean truthiness
+      assert.strictEqual(simM._equalsValues(true, 1), true, 'true == 1 must be true in Scratch');
+      assert.strictEqual(simM._equalsValues(false, 0), true, 'false == 0 must be true in Scratch');
+      assert.strictEqual(simM._equalsValues('', 0), false, '"" == 0 must remain false');
+      assert.strictEqual(simM.evalExpr({ type: 'UnaryOp', op: 'not', expr: { type: 'String', value: 'false' } }), true, 'not "false" must be true');
+      assert.strictEqual(simM.evalExpr({ type: 'UnaryOp', op: 'not', expr: { type: 'String', value: '0' } }), true, 'not "0" must be true');
+      assert.strictEqual(simM.evalExpr({ type: 'BinOp', op: 'and', left: { type: 'String', value: 'false' }, right: { type: 'Bool', value: true } }), false, '"false" and True must be false');
+
+      // H7: numeric switch_costume rounding & cyclic wrap
+      simM.sprite.costumes = [{ name: 'c1' }, { name: 'c2' }, { name: 'c3' }];
+      simM._execSyncPrimitive({ name: 'switch_costume', args: [{ type: 'Number', value: 1.6 }] }, simM.runId, simM.sprite, {}, simM._createScriptCtx(simM.sprite, simM.runId), () => 1.6);
+      assert.strictEqual(simM.sprite.currentCostume, 1, 'switch_costume(1.6) must round to costume #2 (idx 1)');
+      simM._execSyncPrimitive({ name: 'switch_costume', args: [{ type: 'Number', value: 0 }] }, simM.runId, simM.sprite, {}, simM._createScriptCtx(simM.sprite, simM.runId), () => 0);
+      assert.strictEqual(simM.sprite.currentCostume, 2, 'switch_costume(0) must wrap cyclically to last costume (idx 2)');
     }
 
-    // 17.6 All 5 locale HTML pages protect editor and command palette with translate="no" / notranslate
+    // 17.6 All 5 locale HTML pages protect editor and command palette with translate="no" / notranslate + ?v= cache-busting
+    const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
     for (const rel of ['index.html', 'en/index.html', 'ru/index.html', 'pl/index.html', 'ko/index.html']) {
       const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
       assert(/<div[^>]*id="quick-palette"[^>]*translate="no"/.test(html), `${rel} #quick-palette must have translate="no"`);
       assert(/<div[^>]*class="editor-wrap notranslate"[^>]*translate="no"/.test(html), `${rel} .editor-wrap must have notranslate + translate="no"`);
       assert(/<textarea[^>]*id="code-editor"[^>]*translate="no"/.test(html), `${rel} #code-editor must have translate="no"`);
+      assert(html.includes(`preview.js?v=${pkgVer}`), `${rel} must cache-bust preview.js with ?v=${pkgVer}`);
+      assert(html.includes(`style.css?v=${pkgVer}`), `${rel} must cache-bust style.css with ?v=${pkgVer}`);
     }
   }
 

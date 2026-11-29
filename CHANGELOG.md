@@ -5,6 +5,18 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.5.1] - 2026-11-29
+
+### Fixed
+- **Cache-Busting for Static Assets (`index.html`, `en/`, `ru/`, `pl/`, `ko/`)**: Appended `?v=1.5.1` to `style.css` and all local `js/*.js` script tags across all 5 locale pages so Cloudflare/browser edge caches cannot serve stale JS alongside updated HTML.
+- **Stale Autosave Upgrade (`js/app.js`)**: Tagged autosave snapshots with `decompilerVersion` and `userEdited`; when reloading an unedited `.sb3` snapshot saved by an older pyScratch version, the IDE now keeps the freshly re-decompiled code from `project.json` instead of replaying stale decompiler output.
+- **Scratch 3.0 Runtime Edge Cases (`js/preview.js`)**:
+  - Fixed boolean-number equality (`true == 1`, `false == 0`) in `_equalsValues`.
+  - Switched `not`, `and`, `or`, `If`, `RepeatUntil`, and `wait_until` to `_toBoolean()` so `"false"` and `"0"` behave as falsy like Scratch 3.0.
+  - Fixed `_getActorHalfSize` to return `{ halfW: 0, halfH: 0 }` for `0×0` SVG costumes instead of falling back to `24×24`.
+  - Fixed `switch_costume` and `_applySwitchBackdrop` numeric indexing to use `Math.round()` with cyclic modulo wrapping.
+  - Increased synchronous `@warp` frame safety budget to `1500 ms` so heavy 3D frames do not prematurely abort on slower devices.
+
 ## [1.5.0] - 2026-11-29
 
 ### Fixed

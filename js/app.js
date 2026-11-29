@@ -2118,6 +2118,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
+  const DECOMPILER_VERSION = '1.5.1';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -2131,6 +2132,8 @@ def catch_target():
     try {
       payload = {
         v: 1,
+        decompilerVersion: DECOMPILER_VERSION,
+        userEdited: !!projectDirty,
         savedAt: Date.now(),
         activeTargetIdx: state.activeTargetIdx,
         targets: state.projectJson.targets.map((t, idx) => ({
@@ -2384,15 +2387,19 @@ def catch_target():
       try {
         loadProject(snap.projectJson, snap.assetsMap);
         if (draft) {
-          draft.targets.forEach((t, idx) => {
-            if (typeof t.code === 'string' && state.projectJson.targets[idx]) state.codeByTarget.set(idx, t.code);
-          });
-          if (editor) editor.value = state.codeByTarget.get(state.activeTargetIdx) || '';
+          const canReuseDraftCode = draft.decompilerVersion === DECOMPILER_VERSION || draft.userEdited === true;
+          if (canReuseDraftCode) {
+            draft.targets.forEach((t, idx) => {
+              if (typeof t.code === 'string' && state.projectJson.targets[idx]) state.codeByTarget.set(idx, t.code);
+            });
+            if (editor) editor.value = state.codeByTarget.get(state.activeTargetIdx) || '';
+          }
           const wanted = Number.isInteger(draft.activeTargetIdx) && state.projectJson.targets[draft.activeTargetIdx]
             ? draft.activeTargetIdx
             : state.activeTargetIdx;
           selectTarget(wanted);
           compileCurrent(true);
+          if (!canReuseDraftCode) saveAutosaveNow();
         }
         projectDirty = false;
         if (state.errorLine === null) setStatus(i18nT('autosave_restored'));

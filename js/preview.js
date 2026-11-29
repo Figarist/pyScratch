@@ -318,7 +318,10 @@
       let halfH = 24 * scale;
       const costumeObj = actor && actor.costumes && actor.costumes[actor.currentCostume];
       const cachedImg = costumeObj && costumeObj.md5ext ? this.imageCache.get(costumeObj.md5ext) : null;
-      if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+      if (cachedImg && cachedImg.complete) {
+        if ((cachedImg.naturalWidth || 0) === 0 || (cachedImg.naturalHeight || 0) === 0) {
+          return { halfW: 0, halfH: 0 };
+        }
         const { drawW, drawH } = getCostumeMetrics(costumeObj, cachedImg);
         halfW = (drawW / 2) * scale;
         halfH = (drawH / 2) * scale;
@@ -1707,16 +1710,18 @@
 
     _applySwitchBackdrop(bgArg) {
       const bg = String(bgArg);
-      if (bg === 'next backdrop' && this.backdrops.length > 0) {
-        const idx = (this.backdrops.indexOf(this.currentBackdrop) + 1) % this.backdrops.length;
+      const len = this.backdrops.length;
+      if (bg === 'next backdrop' && len > 0) {
+        const idx = (this.backdrops.indexOf(this.currentBackdrop) + 1) % len;
         this.currentBackdrop = this.backdrops[idx];
-      } else if (bg === 'previous backdrop' && this.backdrops.length > 0) {
-        const idx = (this.backdrops.indexOf(this.currentBackdrop) - 1 + this.backdrops.length) % this.backdrops.length;
+      } else if (bg === 'previous backdrop' && len > 0) {
+        const idx = (this.backdrops.indexOf(this.currentBackdrop) - 1 + len) % len;
         this.currentBackdrop = this.backdrops[idx];
-      } else if (bg === 'random backdrop' && this.backdrops.length > 0) {
-        this.currentBackdrop = this.backdrops[Math.floor(Math.random() * this.backdrops.length)];
-      } else if (!this.backdrops.includes(bg) && typeof bgArg === 'number' && this.backdrops.length > 0 && bgArg >= 1) {
-        this.currentBackdrop = this.backdrops[(Math.floor(bgArg) - 1) % this.backdrops.length];
+      } else if (bg === 'random backdrop' && len > 0) {
+        this.currentBackdrop = this.backdrops[Math.floor(Math.random() * len)];
+      } else if (!this.backdrops.includes(bg) && typeof bgArg === 'number' && Number.isFinite(bgArg) && len > 0) {
+        const idx = (((Math.round(bgArg) - 1) % len) + len) % len;
+        this.currentBackdrop = this.backdrops[idx];
       } else {
         this.currentBackdrop = bg;
       }
@@ -1733,6 +1738,8 @@
     }
 
     _equalsValues(a, b) {
+      if (typeof a === 'boolean' && typeof b === 'number') return (a ? 1 : 0) === b;
+      if (typeof a === 'number' && typeof b === 'boolean') return a === (b ? 1 : 0);
       const na = this._toNumericIfValid(a);
       const nb = this._toNumericIfValid(b);
       if (!Number.isNaN(na) && !Number.isNaN(nb)) return na === nb;
@@ -1772,7 +1779,7 @@
         }
         case 'UnaryOp':
           if (expr.op === '-') return -toScratchNumber(this.evalExpr(expr.expr, actor, localScope));
-          if (expr.op === 'not') return !this.evalExpr(expr.expr, actor, localScope);
+          if (expr.op === 'not') return !this._toBoolean(this.evalExpr(expr.expr, actor, localScope));
           return 0;
         case 'BinOp': {
           const l = this.evalExpr(expr.left, actor, localScope);
@@ -1789,8 +1796,8 @@
             case '>': return this._compareValues(l, r) > 0;
             case '<=': return this._compareValues(l, r) <= 0;
             case '>=': return this._compareValues(l, r) >= 0;
-            case 'and': return Boolean(l && r);
-            case 'or': return Boolean(l || r);
+            case 'and': return this._toBoolean(l) && this._toBoolean(r);
+            case 'or': return this._toBoolean(l) || this._toBoolean(r);
           }
           return 0;
         }
@@ -2197,7 +2204,7 @@
             else delete localScope[bindVar];
           }
         } else if (stmt.type === 'RepeatUntil') {
-          while (!scriptCtx.isStopped() && !this.evalExpr(stmt.cond, actor, localScope)) {
+          while (!scriptCtx.isStopped() && !this._toBoolean(this.evalExpr(stmt.cond, actor, localScope))) {
             if ((++ops & 2047) === 0 && Date.now() > deadline) return 'WARP_TIMEOUT';
             const res = this._execBlockSync(stmt.body, myRunId, actor, localScope, scriptCtx, deadline);
             if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT' || scriptCtx.isStopped()) {
@@ -2206,7 +2213,7 @@
           }
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
         } else if (stmt.type === 'If') {
-          if (this.evalExpr(stmt.cond, actor, localScope)) {
+          if (this._toBoolean(this.evalExpr(stmt.cond, actor, localScope))) {
             const res = this._execBlockSync(stmt.thenBody, myRunId, actor, localScope, scriptCtx, deadline);
             if (res === 'RETURN_SCRIPT' || res === 'WARP_TIMEOUT') return res;
           } else if (stmt.elseBody) {
@@ -2313,7 +2320,7 @@
           }
           return 'RETURN_SCRIPT';
         } else if (stmt.type === 'RepeatUntil') {
-          while (!scriptCtx.isStopped() && !this.evalExpr(stmt.cond, actor, localScope)) {
+          while (!scriptCtx.isStopped() && !this._toBoolean(this.evalExpr(stmt.cond, actor, localScope))) {
             const res = await this.execBlock(stmt.body, myRunId, actor, localScope, warpMode, scriptCtx);
             if (res === 'RETURN_SCRIPT' || scriptCtx.isStopped()) return 'RETURN_SCRIPT';
             if (!warpMode) {
@@ -2327,7 +2334,7 @@
           }
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
         } else if (stmt.type === 'If') {
-          if (this.evalExpr(stmt.cond, actor, localScope)) {
+          if (this._toBoolean(this.evalExpr(stmt.cond, actor, localScope))) {
             const res = await this.execBlock(stmt.thenBody, myRunId, actor, localScope, warpMode, scriptCtx);
             if (res === 'RETURN_SCRIPT') return 'RETURN_SCRIPT';
           } else if (stmt.elseBody) {
@@ -2581,15 +2588,16 @@
           if (idx >= 0) {
             actor.currentCostume = idx;
           } else if (costumes.length > 0) {
+            const len = costumes.length;
             if (cName === 'next costume') {
-              actor.currentCostume = (actor.currentCostume + 1) % costumes.length;
+              actor.currentCostume = (actor.currentCostume + 1) % len;
             } else if (cName === 'previous costume') {
-              actor.currentCostume = (actor.currentCostume - 1 + costumes.length) % costumes.length;
+              actor.currentCostume = (actor.currentCostume - 1 + len) % len;
             } else if (cName === 'random costume') {
-              actor.currentCostume = Math.floor(Math.random() * costumes.length);
-            } else if (typeof cArg === 'number' || /^\d+$/.test(cName)) {
-              const num = Math.floor(Number(cArg));
-              if (num >= 1) actor.currentCostume = (num - 1) % costumes.length;
+              actor.currentCostume = Math.floor(Math.random() * len);
+            } else if ((typeof cArg === 'number' && Number.isFinite(cArg)) || /^[+-]?\d+(?:\.\d+)?$/.test(cName.trim())) {
+              const num = Math.round(Number(cArg));
+              actor.currentCostume = (((num - 1) % len) + len) % len;
             }
           }
           return undefined;
@@ -2855,7 +2863,7 @@
         });
         const isWarp = Boolean(warpMode || proc.warp);
         if (isWarp && this._canRunSync(proc.body, actor)) {
-          const res = this._execBlockSync(proc.body, myRunId, actor, childScope, scriptCtx, Date.now() + 500);
+          const res = this._execBlockSync(proc.body, myRunId, actor, childScope, scriptCtx, Date.now() + 1500);
           if (!warpMode && proc.warp) {
             this.render();
             this._emitTelemetry(actor);
@@ -2954,7 +2962,7 @@
           break;
         }
         case 'wait_until':
-          while (!scriptCtx.isStopped() && !this.evalExpr(stmt.args[0], actor, localScope)) {
+          while (!scriptCtx.isStopped() && !this._toBoolean(this.evalExpr(stmt.args[0], actor, localScope))) {
             await this.sleep(16);
           }
           if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
