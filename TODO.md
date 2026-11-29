@@ -240,6 +240,12 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 - [x] **Wave C (`v1.10.0`) — IDE UX & Asset Manager**:
   - [x] Per-asset delete, sound preview, and reorder controls in `#view-assets`.
   - [x] Offline code autocomplete / IntelliSense (`js/autocomplete.js`) in `#code-editor`.
+- [x] **UX/UI 1:1 Scratch 3.0 Redesign (`v1.11.0`)**:
+  - [x] Extension Library (`+`) modal with 9 core categories on rail + auto-detection of project extensions.
+  - [x] Fixed Sprite Pane / Stage Selector layout & enlarged Stage size/fullscreen buttons.
+  - [x] 2-column 1:1 Costumes & Sounds visual viewer (thumbnails, checkerboard, zoom, rotation crosshair, inline rename, Canvas 2D waveform).
+  - [x] 1:1 Scratch 3.0 Blocks Inspector (compact `fit-content` stacks, true C-blocks, inline value pills, `#toggle-block-meta`).
+- [ ] **Built-in Vector/Raster Paint Editor** (separate milestone — Costumes tab currently provides visual inspection, zoom, crosshair, rename, reorder, upload, and delete).
 
 ---
 

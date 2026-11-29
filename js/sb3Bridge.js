@@ -289,7 +289,7 @@
       meta: {
         semver: '3.0.0',
         vm: '2.3.0',
-        agent: 'pyScratch-1.10.0'
+        agent: 'pyScratch-1.11.0'
       }
     };
 
@@ -797,6 +797,67 @@
     return list;
   }
 
+  function renameCostumeAsset(projectJson, targetIdx, costumeIdx, newName) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.costumes) ? target.costumes : [];
+    if (!Number.isInteger(costumeIdx) || costumeIdx < 0 || costumeIdx >= list.length) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    const trimmed = String(newName ?? '').trim();
+    if (!trimmed) {
+      throw new Error(tr('sb3_empty_name'));
+    }
+    const oldName = list[costumeIdx].name;
+    if (trimmed === oldName) return list[costumeIdx];
+    if (list.some((c, i) => i !== costumeIdx && c && c.name === trimmed)) {
+      throw new Error(tr('sb3_name_exists', { name: trimmed }));
+    }
+    list[costumeIdx].name = trimmed;
+    if (target.isStage) {
+      for (const t of projectJson.targets || []) {
+        for (const b of Object.values((t && t.blocks) || {})) {
+          if (!b || Array.isArray(b) || !b.fields) continue;
+          if ((b.opcode === 'looks_backdrops' || b.opcode === 'event_whenbackdropswitchesto') && Array.isArray(b.fields.BACKDROP) && b.fields.BACKDROP[0] === oldName) {
+            b.fields.BACKDROP[0] = trimmed;
+          }
+        }
+      }
+    } else {
+      for (const b of Object.values(target.blocks || {})) {
+        if (!b || Array.isArray(b) || !b.fields) continue;
+        if (b.opcode === 'looks_costume' && Array.isArray(b.fields.COSTUME) && b.fields.COSTUME[0] === oldName) {
+          b.fields.COSTUME[0] = trimmed;
+        }
+      }
+    }
+    return list[costumeIdx];
+  }
+
+  function renameSoundAsset(projectJson, targetIdx, soundIdx, newName) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.sounds) ? target.sounds : [];
+    if (!Number.isInteger(soundIdx) || soundIdx < 0 || soundIdx >= list.length) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    const trimmed = String(newName ?? '').trim();
+    if (!trimmed) {
+      throw new Error(tr('sb3_empty_name'));
+    }
+    const oldName = list[soundIdx].name;
+    if (trimmed === oldName) return list[soundIdx];
+    if (list.some((s, i) => i !== soundIdx && s && s.name === trimmed)) {
+      throw new Error(tr('sb3_name_exists', { name: trimmed }));
+    }
+    list[soundIdx].name = trimmed;
+    for (const b of Object.values(target.blocks || {})) {
+      if (!b || Array.isArray(b) || !b.fields) continue;
+      if (b.opcode === 'sound_sounds_menu' && Array.isArray(b.fields.SOUND_MENU) && b.fields.SOUND_MENU[0] === oldName) {
+        b.fields.SOUND_MENU[0] = trimmed;
+      }
+    }
+    return list[soundIdx];
+  }
+
   async function loadSb3(arrayBuffer) {
     if (typeof JSZip === 'undefined') {
       throw new Error(tr('sb3_no_jszip'));
@@ -898,8 +959,10 @@
     addSoundAsset,
     deleteCostumeAsset,
     reorderCostumeAsset,
+    renameCostumeAsset,
     deleteSoundAsset,
     reorderSoundAsset,
+    renameSoundAsset,
     loadSb3,
     saveSb3,
     getTargetAssets

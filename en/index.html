@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.10.0" />
+  <link rel="stylesheet" href="../style.css?v=1.11.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch needs JavaScript. Please enable it in your browser settings and reload the page.</div></noscript>
@@ -263,17 +263,18 @@
         <button type="button" class="category-item" data-category="operators" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_operators">Operators</span></button>
         <button type="button" class="category-item" data-category="variables" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_variables">Variables</span></button>
         <button type="button" class="category-item" data-category="myblocks" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_myblocks">My Blocks</span></button>
-        <button type="button" class="category-item" data-category="pen" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_pen">Pen</span></button>
-        <button type="button" class="category-item" data-category="music" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_music">Music</span></button>
-        <button type="button" class="category-item" data-category="text2speech" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_text2speech">Text to Speech</span></button>
-        <button type="button" class="category-item" data-category="translate" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">Translate</span></button>
-        <button type="button" class="category-item" data-category="videoSensing" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_videoSensing">Video Sensing</span></button>
-        <button type="button" class="category-item" data-category="makeymakey" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_makeymakey">Makey Makey</span></button>
-        <button type="button" class="category-item" data-category="wedo2" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_wedo2">WeDo 2.0</span></button>
-        <button type="button" class="category-item" data-category="microbit" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_microbit">micro:bit</span></button>
-        <button type="button" class="category-item" data-category="ev3" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_ev3">EV3</span></button>
-        <button type="button" class="category-item" data-category="boost" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_boost">BOOST</span></button>
-        <button type="button" class="category-item" data-category="gdxfor" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_gdxfor">Go Direct</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="pen" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_pen">Pen</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="music" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_music">Music</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="text2speech" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_text2speech">Text to Speech</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="translate" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_translate">Translate</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="videoSensing" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_videoSensing">Video Sensing</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="makeymakey" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_makeymakey">Makey Makey</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="wedo2" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_wedo2">WeDo 2.0</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="microbit" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_microbit">micro:bit</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="ev3" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_ev3">EV3</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="boost" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_boost">BOOST</span></button>
+        <button type="button" class="category-item ext-hidden" data-category="gdxfor" data-extension="true" aria-pressed="false"><span class="category-bubble" aria-hidden="true"></span><span class="category-label" data-l10n="cat_gdxfor">Go Direct</span></button>
+        <button type="button" id="btn-add-extension" class="add-ext-btn" data-l10n-aria="add_extension" data-l10n-title="add_extension" aria-label="Add Extension" title="Add Extension"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg></button>
           </nav>
 
           <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="Click to insert command at cursor">
@@ -619,9 +620,11 @@
         </div>
 
         <div class="sprite-selector">
-          <div id="target-tabs" class="sprite-list" role="group" data-l10n-aria="sprites_list" aria-label="Sprites"></div>
+          <div class="sprite-list-wrap">
+            <div id="target-tabs" class="sprite-list" role="group" data-l10n-aria="sprites_list" aria-label="Sprites"></div>
+            <button type="button" id="btn-add-sprite" class="add-sprite-btn" data-i18n-title="btn_add_sprite_title" data-l10n-aria="add_sprite" aria-label="Add sprite" title="Add a new sprite to the project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+          </div>
           <div id="stage-selector" class="stage-selector"></div>
-          <button type="button" id="btn-add-sprite" class="add-sprite-btn" data-i18n-title="btn_add_sprite_title" data-l10n-aria="add_sprite" aria-label="Add sprite" title="Add a new sprite to the project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
         </div>
       </div>
     </aside>
@@ -653,6 +656,7 @@
       <h2 id="roadmap">Update history &amp; roadmap</h2>
       <h3>Already shipped</h3>
       <ul>
+        <li><strong>v1.11.0</strong> — 1:1 Scratch 3.0 UX/UI redesign: <strong>+</strong> Extension Library modal with auto-detection, fixed Sprite Pane &amp; larger Stage buttons, visual <strong>Costumes &amp; Sounds</strong> viewer (thumbnails, checkerboard, center crosshair, Canvas waveform), and authentic compact <strong>Scratch 3.0 Blocks</strong> with C-blocks &amp; input pills.</li>
         <li><strong>v1.10.0</strong> — full <strong>Asset Manager</strong> (delete, audio preview, and reorder costumes, backdrops, and sounds with safe shared-asset cleanup) plus offline <strong>Code Autocomplete / IntelliSense</strong> (commands, <code>@when_*</code> decorators, 5-locale tips, variables, lists, and custom <code>def</code> blocks).</li>
         <li><strong>v1.9.0</strong> — all 5 official Scratch 3.0 hardware extensions (53 blocks): <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong>, and <strong>Go Direct Force &amp; Acceleration</strong> with 4-layer parity, lazy Web Bluetooth bridge, and safe offline defaults.</li>
         <li><strong>v1.8.0</strong> — full <strong>Video Sensing</strong> (live webcam, optical motion &amp; direction sensing, video layer transparency, <code>@when_video_motion_greater_than</code>) and <strong>Makey Makey</strong> (<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>) extension support.</li>
@@ -694,18 +698,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-en.js?v=1.10.0"></script>
+  <script defer src="../js/default-lang-en.js?v=1.11.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.10.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.10.0"></script>
-  <script defer src="../js/compiler.js?v=1.10.0"></script>
-  <script defer src="../js/decompiler.js?v=1.10.0"></script>
-  <script defer src="../js/preview.js?v=1.10.0"></script>
-  <script defer src="../js/i18n.js?v=1.10.0"></script>
-  <script defer src="../js/inspector.js?v=1.10.0"></script>
-  <script defer src="../js/layout.js?v=1.10.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.10.0"></script>
-  <script defer src="../js/app.js?v=1.10.0"></script>
+  <script defer src="../js/messages.js?v=1.11.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.11.0"></script>
+  <script defer src="../js/compiler.js?v=1.11.0"></script>
+  <script defer src="../js/decompiler.js?v=1.11.0"></script>
+  <script defer src="../js/preview.js?v=1.11.0"></script>
+  <script defer src="../js/i18n.js?v=1.11.0"></script>
+  <script defer src="../js/inspector.js?v=1.11.0"></script>
+  <script defer src="../js/layout.js?v=1.11.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.11.0"></script>
+  <script defer src="../js/app.js?v=1.11.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

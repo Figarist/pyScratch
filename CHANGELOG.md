@@ -5,6 +5,27 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.11.0] - 2026-11-29
+
+### Added
+- **1:1 Scratch 3.0 Extension Library (`+`) (`js/layout.js`, `js/app.js`, `style.css`, 5 HTML files)**:
+  - Trimmed the default left category rail (`.category-menu`) to the 9 core Scratch 3.0 categories (`Motion`, `Looks`, `Sound`, `Events`, `Control`, `Sensing`, `Operators`, `Variables`, `My Blocks`), hiding all 11 extensions behind `.ext-hidden` (`data-extension="true"`) while keeping their DOM nodes and `#quick-palette` groups intact.
+  - Added a sticky purple `+` button (`#btn-add-extension`) at the bottom of the category rail that opens the `#ext-modal` Extension Library dialog with 11 localized cards (`pen`, `music`, `text2speech`, `translate`, `videoSensing`, `makeymakey`, `wedo2`, `microbit`, `ev3`, `boost`, `gdxfor`), `Added` / `In project` badges, and `×` removal for manually added extensions.
+  - Wired `PyScratchLayout.syncExtensions(projectJson.extensions)` into `compileCurrent`, `compileAllTargets`, and `loadProject` so extensions used in code or imported `.sb3` files appear automatically on the rail.
+- **1:1 Scratch 3.0 Costumes & Sounds Visual Viewer (`js/sb3Bridge.js`, `js/app.js`, `js/i18n.js`, `style.css`)**:
+  - Added `renameCostumeAsset()` and `renameSoundAsset()` in `js/sb3Bridge.js` with uniqueness validation and automatic updates to `looks_costume`, `looks_backdrops`, `event_whenbackdropswitchesto`, and `sound_sounds_menu` block fields.
+  - Rebuilt `#view-assets` into a 2-column Scratch 3.0 layout: a `124px` numbered card rail with live SVG/PNG/JPG thumbnails (`URL.revokeObjectURL` cleanup), `↑`/`↓`/`×` actions, and purple `+` upload button; a checkerboard stage preview with `Fit / 50% / 100% / 200%` zoom, toggleable rotation-center crosshair, inline rename, insert-code shortcut, metadata footer, and an honest note that the paint editor is planned separately.
+  - Upgraded the Sounds tab with a decoded Web Audio `AudioBuffer` Canvas 2D waveform player (cached per asset, cleared on project load), inline rename, duration/sample-rate metadata, and Play/Stop toggle.
+- **1:1 Scratch 3.0 Blocks Inspector (`js/app.js`, `js/i18n.js`, `style.css`)**:
+  - Redesigned `#view-blocks` onto a Scratch-style dot-grid workspace with side-by-side compact (`width: fit-content`) script stacks, arched hat blocks, puzzle notches, true C-blocks (`.scratch-cblock` with left spine, `else` bar, bottom closing jaw, and loop icon), inline white value pills (`.sc-pill`) + color swatches, and a `#toggle-block-meta` toolbar switch (OFF by default; line + opcode remain in `title` tooltip and click jumps to code line).
+- **Tests & 4-Way Version Sync (`test/test_roundtrip.js`, `package.json`, `js/sb3Bridge.js`, `js/app.js`, 5 HTML files)**:
+  - Added **Suite 23** covering `renameCostumeAsset`, `renameSoundAsset`, block menu sync, `.sb3` round-trip, 5-locale Extension Library & Sprite Pane HTML contracts, and v1.11.0 structural contracts; synced all 4 version points + `?v=1.11.0` and `#roadmap` across all 5 locales.
+
+### Fixed
+- **Stage Controls & Sprite Pane Layout (`style.css`, `js/layout.js`, 5 HTML files)**:
+  - Enlarged `.size-btn` stage toggles (`40×34px` desktop, `20×20px` SVG icons; `44×44px` on mobile) and constrained `.canvas-frame` height so `.sprite-pane` retains at least `220px` on `1440×900` screens with both `.sprite-info` rows visible unclipped.
+  - Wrapped `#target-tabs` and `#btn-add-sprite` inside `.sprite-list-wrap` so the purple `+` sprite button never overlaps `.sprite-info` or `.stage-selector`, and gave `.stage-selector` a fixed `88px` column with a localized backdrop counter.
+
 ## [1.10.0] - 2026-11-29
 
 ### Added

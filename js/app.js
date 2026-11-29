@@ -1331,221 +1331,481 @@ def catch_target():
   }
 
   let playingSoundState = null;
+  let costumeZoomMode = 'fit'; // 'fit' | '50' | '100' | '200'
+  let showRotationCrosshair = true;
+  const selectedSoundByTarget = new Map();
+  const activePreviewBlobUrls = new Set();
+  const waveformPeaksCache = new Map();
 
-  function renderCostumeRow(c, idx, total, targetIdx, insertFn) {
-    const isFirst = idx === 0;
-    const isLast = idx === total - 1;
-    const onlyOne = total <= 1;
-    const upTitle = escapeHtml(i18nT('asset_move_up'));
-    const downTitle = escapeHtml(i18nT('asset_move_down'));
-    const delTitle = escapeHtml(i18nT('asset_delete'));
-    return `<div class="asset-item-row">
-      <div class="asset-item-main">
-        <span class="badge" data-insert-code="${escapeHtml(`${insertFn}(${JSON.stringify(c.name)})`)}">${escapeHtml(c.name)}</span>
-      </div>
-      <div class="asset-actions">
-        <button type="button" class="asset-action-btn" data-asset-action="costume-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${isFirst ? ' disabled' : ''}>↑</button>
-        <button type="button" class="asset-action-btn" data-asset-action="costume-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${isLast ? ' disabled' : ''}>↓</button>
-        <button type="button" class="asset-action-btn danger-ghost" data-asset-action="costume-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}"${onlyOne ? ' disabled' : ''}>×</button>
-      </div>
-    </div>`;
+  function revokeAssetPreviewUrls() {
+    for (const url of activePreviewBlobUrls) {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }
+    activePreviewBlobUrls.clear();
   }
 
-  function renderSoundRow(sndName, idx, total, targetIdx) {
-    const isFirst = idx === 0;
-    const isLast = idx === total - 1;
-    const key = `${targetIdx}:${sndName}`;
-    const isPlaying = playingSoundState && playingSoundState.key === key;
-    const playTitle = escapeHtml(i18nT(isPlaying ? 'asset_stop_sound' : 'asset_play_sound'));
-    const upTitle = escapeHtml(i18nT('asset_move_up'));
-    const downTitle = escapeHtml(i18nT('asset_move_down'));
-    const delTitle = escapeHtml(i18nT('asset_delete'));
-    return `<div class="asset-item-row">
-      <div class="asset-item-main">
-        <button type="button" class="asset-action-btn${isPlaying ? ' playing' : ''}" data-asset-action="sound-preview" data-target-idx="${targetIdx}" data-sound-name="${escapeHtml(sndName)}" title="${playTitle}" aria-label="${playTitle}">${isPlaying ? '■' : '▶'}</button>
-        <span class="badge" data-insert-code="${escapeHtml(`play_sound(${JSON.stringify(sndName)})`)}">${escapeHtml(sndName)}</span>
-      </div>
-      <div class="asset-actions">
-        <button type="button" class="asset-action-btn" data-asset-action="sound-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${isFirst ? ' disabled' : ''}>↑</button>
-        <button type="button" class="asset-action-btn" data-asset-action="sound-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${isLast ? ' disabled' : ''}>↓</button>
-        <button type="button" class="asset-action-btn danger-ghost" data-asset-action="sound-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}">×</button>
-      </div>
+  function createAssetPreviewUrl(costume) {
+    if (!costume || !costume.md5ext || !state.assetsMap) return null;
+    const raw = state.assetsMap.get(costume.md5ext);
+    if (raw == null) return null;
+    try {
+      const fmt = String(costume.dataFormat || costume.md5ext.split('.').pop() || '').toLowerCase();
+      if (fmt === 'svg') {
+        const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+      }
+      if (typeof raw !== 'string') {
+        const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+        const url = URL.createObjectURL(new Blob([raw], { type: mime }));
+        activePreviewBlobUrls.add(url);
+        return url;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function estimateAssetBytes(md5ext) {
+    if (!md5ext || !state.assetsMap) return 0;
+    const raw = state.assetsMap.get(md5ext);
+    if (!raw) return 0;
+    if (typeof raw === 'string') return raw.length;
+    return raw.byteLength || raw.length || 0;
+  }
+
+  function formatAssetKb(bytes) {
+    if (!bytes) return '0 KB';
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  function parseCostumeDims(costume) {
+    if (!costume || !costume.md5ext || !state.assetsMap) return null;
+    const raw = state.assetsMap.get(costume.md5ext);
+    if (!raw) return null;
+    const fmt = String(costume.dataFormat || '').toLowerCase();
+    if (fmt === 'svg') {
+      try {
+        const txt = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+        const vb = txt.match(/viewBox\s*=\s*["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+        if (vb) return { w: Math.round(parseFloat(vb[1])), h: Math.round(parseFloat(vb[2])) };
+        const wm = txt.match(/\bwidth\s*=\s*["']\s*([\d.]+)/i);
+        const hm = txt.match(/\bheight\s*=\s*["']\s*([\d.]+)/i);
+        if (wm && hm) return { w: Math.round(parseFloat(wm[1])), h: Math.round(parseFloat(hm[1])) };
+      } catch (_) {}
+    } else if (raw instanceof Uint8Array && raw.length >= 24 && fmt === 'png') {
+      const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      const w = view.getUint32(16, false);
+      const h = view.getUint32(20, false);
+      if (w > 0 && h > 0) return { w, h };
+    }
+    return null;
+  }
+
+  function formatSoundDuration(snd) {
+    const rate = Number(snd && snd.rate) || 0;
+    const samples = Number(snd && snd.sampleCount) || 0;
+    if (rate > 0 && samples > 0) return `${(samples / rate).toFixed(2)}s`;
+    return '—';
+  }
+
+  function drawWaveformOnCanvas(canvas, peaks) {
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const mid = h / 2;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#F9F9F9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#D9E3F2';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, mid);
+    ctx.lineTo(w, mid);
+    ctx.stroke();
+
+    const bars = peaks && peaks.length ? peaks : null;
+    const count = bars ? bars.length : 80;
+    const step = w / count;
+    ctx.fillStyle = '#855CD6';
+    for (let i = 0; i < count; i++) {
+      const amp = bars
+        ? Math.max(0.04, Math.min(1, bars[i]))
+        : Math.max(0.08, Math.abs(Math.sin(i * 0.35)) * 0.55 + 0.12);
+      const barH = amp * (h - 24);
+      const bw = Math.max(2, step * 0.65);
+      const x = i * step + (step - bw) / 2;
+      ctx.fillRect(x, mid - barH / 2, bw, barH);
+    }
+  }
+
+  function decodeAndRenderWaveform(canvas, snd) {
+    if (!canvas || !snd || !snd.md5ext || !state.assetsMap) return;
+    const key = snd.md5ext;
+    if (waveformPeaksCache.has(key)) {
+      drawWaveformOnCanvas(canvas, waveformPeaksCache.get(key));
+      return;
+    }
+    drawWaveformOnCanvas(canvas, null);
+    const raw = state.assetsMap.get(key);
+    if (!raw || typeof raw === 'string') return;
+    const Ctx = typeof AudioContext !== 'undefined' ? AudioContext
+      : (typeof webkitAudioContext !== 'undefined' ? webkitAudioContext : null);
+    if (!Ctx) return;
+    try {
+      const ctx = new Ctx();
+      const copy = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+      ctx.decodeAudioData(copy).then((audioBuf) => {
+        const ch = audioBuf.getChannelData(0);
+        const buckets = 96;
+        const blockSize = Math.max(1, Math.floor(ch.length / buckets));
+        const peaks = new Array(buckets);
+        let maxPeak = 0.001;
+        for (let i = 0; i < buckets; i++) {
+          let peak = 0;
+          const start = i * blockSize;
+          const end = Math.min(ch.length, start + blockSize);
+          for (let j = start; j < end; j++) {
+            const v = Math.abs(ch[j]);
+            if (v > peak) peak = v;
+          }
+          peaks[i] = peak;
+          if (peak > maxPeak) maxPeak = peak;
+        }
+        for (let i = 0; i < buckets; i++) peaks[i] /= maxPeak;
+        waveformPeaksCache.set(key, peaks);
+        if (canvas.isConnected) drawWaveformOnCanvas(canvas, peaks);
+      }).catch(() => {}).finally(() => {
+        if (ctx.close) ctx.close().catch(() => {});
+      });
+    } catch (_) {}
+  }
+
+  function renderSpriteExtrasBar(activeTarget, spritesCount) {
+    if (!activeTarget || activeTarget.isStage) return '';
+    const rotStyle = activeTarget.rotationStyle || 'all around';
+    const isDraggable = !!activeTarget.draggable;
+    return `<div class="asset-sprite-bar">
+      <label class="asset-sprite-ctl">
+        <span>${escapeHtml(i18nT('sp_rot'))}</span>
+        <select id="sprite-prop-rot">
+          <option value="all around"${rotStyle === 'all around' ? ' selected' : ''}>${escapeHtml(i18nT('rot_all'))}</option>
+          <option value="left-right"${rotStyle === 'left-right' ? ' selected' : ''}>${escapeHtml(i18nT('rot_lr'))}</option>
+          <option value="don't rotate"${rotStyle === "don't rotate" ? ' selected' : ''}>${escapeHtml(i18nT('rot_none'))}</option>
+        </select>
+      </label>
+      <label class="prop-check"><input type="checkbox" id="sprite-prop-draggable"${isDraggable ? ' checked' : ''} /> ${escapeHtml(i18nT('sp_draggable'))}</label>
+      ${
+        spritesCount > 1
+          ? `<button type="button" id="btn-delete-sprite" class="danger asset-upload-btn" title="${escapeHtml(i18nT('sp_delete_title'))}">${escapeHtml(i18nT('sp_delete'))}</button>`
+          : ''
+      }
     </div>`;
   }
 
   function renderAssetsView() {
     if (!viewAssets || !state.projectJson) return;
-    const assets = Sb3Bridge.getTargetAssets(state.projectJson, state.assetsMap);
-    const stageIdx = state.projectJson.targets.findIndex((t) => t.isStage);
+    revokeAssetPreviewUrls();
+
+    const paneAssets = document.getElementById('pane-assets');
+    const mode = paneAssets && paneAssets.getAttribute('data-mode') === 'sounds' ? 'sounds' : 'costumes';
     const activeTarget = state.projectJson.targets[state.activeTargetIdx];
+    if (!activeTarget) return;
+    const isStage = !!activeTarget.isStage;
+    const targetIdx = state.activeTargetIdx;
     const spritesCount = state.projectJson.targets.filter((t) => !t.isStage).length;
 
-    const chunks = [];
+    const upTitle = escapeHtml(i18nT('asset_move_up'));
+    const downTitle = escapeHtml(i18nT('asset_move_down'));
+    const delTitle = escapeHtml(i18nT('asset_delete'));
 
-    if (activeTarget && !activeTarget.isStage) {
-      const rotStyle = activeTarget.rotationStyle || 'all around';
-      const isVisible = activeTarget.visible !== undefined ? !!activeTarget.visible : true;
-      const isDraggable = !!activeTarget.draggable;
-      const activeCostumes = activeTarget.costumes || [];
-      const activeSounds = activeTarget.sounds || [];
+    if (mode === 'costumes') {
+      const costumes = Array.isArray(activeTarget.costumes) ? activeTarget.costumes : [];
+      let activeCostumeIdx = Number.isInteger(activeTarget.currentCostume) ? activeTarget.currentCostume : 0;
+      if (activeCostumeIdx < 0 || activeCostumeIdx >= costumes.length) activeCostumeIdx = 0;
+      const selected = costumes[activeCostumeIdx] || null;
+      const insertFn = isStage ? 'switch_backdrop' : 'switch_costume';
+      const uploadBtnId = isStage ? 'btn-upload-backdrop' : 'btn-upload-costume';
+      const uploadBtnLabel = escapeHtml(i18nT(isStage ? 'sp_upload_backdrop' : 'sp_upload_costume'));
+      const nameLabel = escapeHtml(i18nT(isStage ? 'backdrop_name_label' : 'costume_name_label'));
 
-      chunks.push(`<div class="assets-section active-sprite-section">
-        <div class="assets-header">
-          <h4>${escapeHtml(i18nT('sp_active', { name: activeTarget.name }))}</h4>
-          ${
-            spritesCount > 1
-              ? `<button id="btn-delete-sprite" class="danger asset-upload-btn" title="${escapeHtml(i18nT('sp_delete_title'))}">${escapeHtml(i18nT('sp_delete'))}</button>`
-              : ''
-          }
-        </div>
-        <div class="sprite-rename-row">
-          <input type="text" id="sprite-prop-name" value="${escapeHtml(activeTarget.name)}" aria-label="${escapeHtml(i18nT('sp_name_aria'))}" />
-          <button id="btn-rename-sprite" class="asset-upload-btn">${escapeHtml(i18nT('sp_rename'))}</button>
-        </div>
-        <div class="sprite-props-grid">
-          <div class="prop-field">
-            <label for="sprite-prop-x">X</label>
-            <input type="number" id="sprite-prop-x" value="${Number(activeTarget.x) || 0}" step="1" />
+      const railItems = costumes.map((c, idx) => {
+        const url = createAssetPreviewUrl(c);
+        const dims = parseCostumeDims(c);
+        const dimTxt = dims ? `${dims.w}×${dims.h}` : String(c.dataFormat || '').toUpperCase();
+        const isSelected = idx === activeCostumeIdx;
+        const onlyOne = costumes.length <= 1;
+        return `<div class="asset-card${isSelected ? ' active' : ''}" data-select-costume="${idx}" role="button" tabindex="0">
+          <span class="asset-card-num">${idx + 1}</span>
+          <div class="asset-card-thumb">${url ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(c.name)}" />` : ''}</div>
+          <div class="asset-card-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</div>
+          <div class="asset-card-dim">${escapeHtml(dimTxt)}</div>
+          <div class="asset-card-actions">
+            <button type="button" class="asset-mini-btn" data-asset-action="costume-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${idx === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" class="asset-mini-btn" data-asset-action="costume-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${idx === costumes.length - 1 ? ' disabled' : ''}>↓</button>
+            <button type="button" class="asset-mini-btn danger-ghost" data-asset-action="costume-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}"${onlyOne ? ' disabled' : ''}>×</button>
           </div>
-          <div class="prop-field">
-            <label for="sprite-prop-y">Y</label>
-            <input type="number" id="sprite-prop-y" value="${Number(activeTarget.y) || 0}" step="1" />
-          </div>
-          <div class="prop-field">
-            <label for="sprite-prop-size">${escapeHtml(i18nT('sp_size'))}</label>
-            <input type="number" id="sprite-prop-size" value="${activeTarget.size !== undefined ? Number(activeTarget.size) : 100}" min="5" max="500" step="1" />
-          </div>
-          <div class="prop-field">
-            <label for="sprite-prop-dir">${escapeHtml(i18nT('sp_dir'))}</label>
-            <input type="number" id="sprite-prop-dir" value="${activeTarget.direction !== undefined ? Number(activeTarget.direction) : 90}" step="1" />
-          </div>
-          <div class="prop-field">
-            <label for="sprite-prop-rot">${escapeHtml(i18nT('sp_rot'))}</label>
-            <select id="sprite-prop-rot">
-              <option value="all around"${rotStyle === 'all around' ? ' selected' : ''}>${escapeHtml(i18nT('rot_all'))}</option>
-              <option value="left-right"${rotStyle === 'left-right' ? ' selected' : ''}>${escapeHtml(i18nT('rot_lr'))}</option>
-              <option value="don't rotate"${rotStyle === "don't rotate" ? ' selected' : ''}>${escapeHtml(i18nT('rot_none'))}</option>
-            </select>
-          </div>
-        </div>
-        <div class="sprite-toggles-row">
-          <label class="prop-check"><input type="checkbox" id="sprite-prop-visible"${isVisible ? ' checked' : ''} /> ${escapeHtml(i18nT('sp_visible'))}</label>
-          <label class="prop-check"><input type="checkbox" id="sprite-prop-draggable"${isDraggable ? ' checked' : ''} /> ${escapeHtml(i18nT('sp_draggable'))}</label>
-        </div>
-        <div class="assets-subblock">
-          <div class="assets-subhead">
-            <span>${escapeHtml(i18nT('sp_costumes_hint'))}</span>
-            <button id="btn-upload-costume" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_costume'))}</button>
-          </div>
-          <div class="asset-list">
-            ${
-              activeCostumes
-                .map((c, idx) => renderCostumeRow(c, idx, activeCostumes.length, state.activeTargetIdx, 'switch_costume'))
-                .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-            }
-          </div>
-        </div>
-        <div class="assets-subblock">
-          <div class="assets-subhead">
-            <span>${escapeHtml(i18nT('sp_sounds_hint'))}</span>
-            <button id="btn-upload-sound" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_sound'))}</button>
-          </div>
-          <div class="asset-list">
-            ${
-              activeSounds
-                .map((snd, idx) => renderSoundRow(snd.name, idx, activeSounds.length, state.activeTargetIdx))
-                .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-            }
-          </div>
-        </div>
-      </div>`);
-    }
+        </div>`;
+      }).join('');
 
-    chunks.push(`<div class="assets-section">
-      <div class="assets-header">
-        <h4>${escapeHtml(i18nT('backdrops_title'))}</h4>
-        <button id="btn-upload-backdrop" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_backdrop'))}</button>
-      </div>
-      <div class="asset-list">
-        ${
-          assets.backdrops
-            .map((b, idx) => renderCostumeRow(b, idx, assets.backdrops.length, stageIdx >= 0 ? stageIdx : 0, 'switch_backdrop'))
-            .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-        }
-      </div>
-      ${
-        activeTarget && activeTarget.isStage
-          ? `<div class="assets-subblock">
-              <div class="assets-subhead">
-                <span>${escapeHtml(i18nT('stage_sounds_hint'))}</span>
-                <button id="btn-upload-sound" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_sound'))}</button>
+      const selUrl = selected ? createAssetPreviewUrl(selected) : null;
+      const selDims = selected ? parseCostumeDims(selected) : null;
+      const selBytes = selected ? estimateAssetBytes(selected.md5ext) : 0;
+      const rx = selected && Number.isFinite(Number(selected.rotationCenterX)) ? Number(selected.rotationCenterX) : (selDims ? Math.round(selDims.w / 2) : 0);
+      const ry = selected && Number.isFinite(Number(selected.rotationCenterY)) ? Number(selected.rotationCenterY) : (selDims ? Math.round(selDims.h / 2) : 0);
+      const cxPct = selDims && selDims.w > 0 ? Math.max(0, Math.min(100, (rx / selDims.w) * 100)) : 50;
+      const cyPct = selDims && selDims.h > 0 ? Math.max(0, Math.min(100, (ry / selDims.h) * 100)) : 50;
+      const zoomScale = costumeZoomMode === '50' ? 0.5 : costumeZoomMode === '100' ? 1 : costumeZoomMode === '200' ? 2 : null;
+      const imgStyle = zoomScale && selDims
+        ? `width:${Math.round(selDims.w * zoomScale)}px;height:${Math.round(selDims.h * zoomScale)}px;max-width:none;max-height:none;`
+        : '';
+
+      viewAssets.innerHTML = `<div class="assets-workspace">
+        ${renderSpriteExtrasBar(activeTarget, spritesCount)}
+        <div class="assets-split">
+          <div class="asset-rail">
+            <div class="asset-rail-list">${railItems}</div>
+            <button type="button" id="${uploadBtnId}" class="asset-rail-add" title="${uploadBtnLabel}" aria-label="${uploadBtnLabel}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="asset-editor-main">
+            ${selected ? `
+              <div class="asset-toolbar">
+                <label class="asset-name-field">
+                  <span>${nameLabel}</span>
+                  <input type="text" id="asset-rename-input" value="${escapeHtml(selected.name)}" data-rename-idx="${activeCostumeIdx}" />
+                </label>
+                <button type="button" class="asset-tool-btn" data-insert-code="${escapeHtml(`${insertFn}(${JSON.stringify(selected.name)})`)}">${escapeHtml(i18nT('asset_insert_code'))}</button>
+                <div class="asset-zoom-group" role="group">
+                  <button type="button" class="asset-zoom-btn${costumeZoomMode === 'fit' ? ' active' : ''}" data-zoom="fit">${escapeHtml(i18nT('asset_zoom_fit'))}</button>
+                  <button type="button" class="asset-zoom-btn${costumeZoomMode === '50' ? ' active' : ''}" data-zoom="50">50%</button>
+                  <button type="button" class="asset-zoom-btn${costumeZoomMode === '100' ? ' active' : ''}" data-zoom="100">100%</button>
+                  <button type="button" class="asset-zoom-btn${costumeZoomMode === '200' ? ' active' : ''}" data-zoom="200">200%</button>
+                </div>
+                <button type="button" class="asset-tool-btn${showRotationCrosshair ? ' active' : ''}" id="btn-toggle-crosshair" title="${escapeHtml(i18nT('asset_crosshair_toggle'))}" aria-pressed="${showRotationCrosshair ? 'true' : 'false'}">+</button>
               </div>
-              <div class="asset-list">
-                ${
-                  (assets.stageSounds || [])
-                    .map((snd, idx) => renderSoundRow(snd, idx, (assets.stageSounds || []).length, stageIdx >= 0 ? stageIdx : 0))
-                    .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-                }
+              <div class="costume-stage-checker">
+                <div class="costume-preview-wrap">
+                  ${selUrl ? `<img src="${escapeHtml(selUrl)}" alt="${escapeHtml(selected.name)}" class="costume-preview-img" style="${imgStyle}" />` : ''}
+                  ${showRotationCrosshair ? `<span class="costume-crosshair" style="left:${cxPct.toFixed(1)}%;top:${cyPct.toFixed(1)}%;" aria-hidden="true"></span>` : ''}
+                </div>
               </div>
-            </div>
-            <p class="assets-hint" style="margin-top:8px;">${escapeHtml(i18nT('stage_hint'))}</p>`
-          : ''
+              <div class="asset-meta-footer">
+                <span class="asset-meta-tag">${escapeHtml(String(selected.dataFormat || 'svg').toUpperCase())}</span>
+                ${selDims ? `<span>${selDims.w} × ${selDims.h} px</span>` : ''}
+                <span>${escapeHtml(formatAssetKb(selBytes))}</span>
+                <span>${escapeHtml(i18nT('asset_center_meta', { x: Math.round(rx), y: Math.round(ry) }))}</span>
+                <span class="asset-paint-note">${escapeHtml(i18nT('asset_paint_stub'))}</span>
+              </div>
+            ` : `<div class="asset-empty-state">${escapeHtml(i18nT('none'))}</div>`}
+          </div>
+        </div>
+      </div>`;
+    } else {
+      const sounds = Array.isArray(activeTarget.sounds) ? activeTarget.sounds : [];
+      let activeSoundIdx = selectedSoundByTarget.has(targetIdx) ? selectedSoundByTarget.get(targetIdx) : 0;
+      if (activeSoundIdx < 0 || activeSoundIdx >= sounds.length) activeSoundIdx = 0;
+      selectedSoundByTarget.set(targetIdx, activeSoundIdx);
+      const selected = sounds[activeSoundIdx] || null;
+      const uploadBtnLabel = escapeHtml(i18nT('sp_upload_sound'));
+      const soundKey = selected ? `${targetIdx}:${selected.name}` : '';
+      const isPlaying = Boolean(selected && playingSoundState && playingSoundState.key === soundKey);
+
+      const railItems = sounds.map((snd, idx) => {
+        const isSelected = idx === activeSoundIdx;
+        return `<div class="asset-card sound-card${isSelected ? ' active' : ''}" data-select-sound="${idx}" role="button" tabindex="0">
+          <span class="asset-card-num">${idx + 1}</span>
+          <div class="asset-card-thumb sound-thumb">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>
+          </div>
+          <div class="asset-card-name" title="${escapeHtml(snd.name)}">${escapeHtml(snd.name)}</div>
+          <div class="asset-card-dim">${escapeHtml(formatSoundDuration(snd))}</div>
+          <div class="asset-card-actions">
+            <button type="button" class="asset-mini-btn" data-asset-action="sound-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${idx === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" class="asset-mini-btn" data-asset-action="sound-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${idx === sounds.length - 1 ? ' disabled' : ''}>↓</button>
+            <button type="button" class="asset-mini-btn danger-ghost" data-asset-action="sound-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}">×</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      const selBytes = selected ? estimateAssetBytes(selected.md5ext) : 0;
+
+      viewAssets.innerHTML = `<div class="assets-workspace">
+        <div class="assets-split">
+          <div class="asset-rail">
+            <div class="asset-rail-list">${railItems}</div>
+            <button type="button" id="btn-upload-sound" class="asset-rail-add" title="${uploadBtnLabel}" aria-label="${uploadBtnLabel}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="asset-editor-main">
+            ${selected ? `
+              <div class="asset-toolbar">
+                <label class="asset-name-field">
+                  <span>${escapeHtml(i18nT('sound_name_label'))}</span>
+                  <input type="text" id="sound-rename-input" value="${escapeHtml(selected.name)}" data-rename-idx="${activeSoundIdx}" />
+                </label>
+                <button type="button" class="asset-tool-btn" data-insert-code="${escapeHtml(`play_sound(${JSON.stringify(selected.name)})`)}">${escapeHtml(i18nT('asset_insert_code'))}</button>
+              </div>
+              <div class="sound-player-stage">
+                <div class="sound-wave-box">
+                  <canvas id="sound-waveform-canvas" width="640" height="180"></canvas>
+                </div>
+                <div class="sound-controls">
+                  <button type="button" class="sound-play-large${isPlaying ? ' playing' : ''}" data-asset-action="sound-preview" data-target-idx="${targetIdx}" data-sound-name="${escapeHtml(selected.name)}">
+                    <span>${isPlaying ? '■' : '▶'}</span>
+                    <span>${escapeHtml(i18nT(isPlaying ? 'sound_stop_btn' : 'sound_play_btn'))}</span>
+                  </button>
+                </div>
+              </div>
+              <div class="asset-meta-footer">
+                <span class="asset-meta-tag">${escapeHtml(String(selected.dataFormat || 'wav').toUpperCase())}</span>
+                <span>${escapeHtml(formatSoundDuration(selected))}</span>
+                ${selected.rate ? `<span>${Math.round(Number(selected.rate))} Hz</span>` : ''}
+                <span>${escapeHtml(formatAssetKb(selBytes))}</span>
+              </div>
+            ` : `<div class="asset-empty-state">${escapeHtml(i18nT('sound_empty_hint'))}</div>`}
+          </div>
+        </div>
+      </div>`;
+
+      if (selected) {
+        const waveCanvas = document.getElementById('sound-waveform-canvas');
+        if (waveCanvas) decodeAndRenderWaveform(waveCanvas, selected);
       }
-    </div>`);
-
-    for (const s of assets.sprites) {
-      if (s.targetIdx === state.activeTargetIdx) continue;
-      chunks.push(`<div class="assets-section">
-        <div class="assets-header">
-          <h4>${escapeHtml(i18nT('sp_label', { name: s.name, x: s.x, y: s.y }))}</h4>
-          <button class="asset-upload-btn" data-select-target="${s.targetIdx}">${escapeHtml(i18nT('sp_select'))}</button>
-        </div>
-        <div style="margin-bottom:6px; color:var(--wp-muted);">${escapeHtml(i18nT('sp_costumes_hint'))}</div>
-        ${
-          s.costumes
-            .map(
-              (c) =>
-                `<span class="badge" data-insert-code="${escapeHtml(
-                  `switch_costume(${JSON.stringify(c.name)})`
-                )}">${escapeHtml(c.name)}</span>`
-            )
-            .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-        }
-        ${
-          s.sounds && s.sounds.length > 0
-            ? `<div style="margin:8px 0 6px; color:var(--wp-muted);">${escapeHtml(i18nT('sp_sounds_hint'))}</div>` +
-              s.sounds
-                .map(
-                  (snd) =>
-                    `<span class="badge" data-insert-code="${escapeHtml(
-                      `play_sound(${JSON.stringify(snd)})`
-                    )}">${escapeHtml(snd)}</span>`
-                )
-                .join('')
-            : ''
-        }
-      </div>`);
     }
-
-    chunks.push(
-      `<p class="assets-hint">${i18nT('assets_tip')}</p>`
-    );
-
-    viewAssets.innerHTML = chunks.join('');
 
     viewAssets.querySelectorAll('[data-insert-code]').forEach((el) => {
       el.onclick = () => insertAtCursor(el.getAttribute('data-insert-code'), { smart: true });
     });
 
-    viewAssets.querySelectorAll('[data-select-target]').forEach((el) => {
-      el.onclick = () => {
-        const idx = parseInt(el.getAttribute('data-select-target'), 10);
-        if (Number.isInteger(idx)) selectTarget(idx);
+    viewAssets.querySelectorAll('[data-select-costume]').forEach((card) => {
+      const selectIt = (e) => {
+        if (e.target && e.target.closest && e.target.closest('[data-asset-action]')) return;
+        const idx = parseInt(card.getAttribute('data-select-costume'), 10);
+        if (!Number.isInteger(idx)) return;
+        activeTarget.currentCostume = idx;
+        if (preview) {
+          if (activeTarget.isStage) {
+            preview.backdropIndex = idx;
+          } else if (Array.isArray(preview.actors)) {
+            const actor = preview.actors.find((a) => !a.isStage && !a.isClone && a.name === activeTarget.name);
+            if (actor) actor.currentCostume = idx;
+          }
+          preview.syncProjectAssets(state.projectJson, state.assetsMap);
+          preview.render();
+        }
+        renderTargetTabs();
+        renderAssetsView();
+        projectDirty = true;
+        scheduleAutosave();
+      };
+      card.onclick = selectIt;
+      card.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectIt(e);
+        }
       };
     });
 
-    viewAssets.querySelectorAll('[data-asset-action]').forEach((btn) => {
+    viewAssets.querySelectorAll('[data-select-sound]').forEach((card) => {
+      const selectIt = (e) => {
+        if (e.target && e.target.closest && e.target.closest('[data-asset-action]')) return;
+        const idx = parseInt(card.getAttribute('data-select-sound'), 10);
+        if (!Number.isInteger(idx)) return;
+        selectedSoundByTarget.set(targetIdx, idx);
+        renderAssetsView();
+      };
+      card.onclick = selectIt;
+      card.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectIt(e);
+        }
+      };
+    });
+
+    viewAssets.querySelectorAll('[data-zoom]').forEach((btn) => {
       btn.onclick = () => {
+        costumeZoomMode = btn.getAttribute('data-zoom') || 'fit';
+        renderAssetsView();
+      };
+    });
+    const crosshairBtn = document.getElementById('btn-toggle-crosshair');
+    if (crosshairBtn) {
+      crosshairBtn.onclick = () => {
+        showRotationCrosshair = !showRotationCrosshair;
+        renderAssetsView();
+      };
+    }
+
+    const costumeRenameEl = document.getElementById('asset-rename-input');
+    if (costumeRenameEl) {
+      const commitCostumeRename = () => {
+        const idx = parseInt(costumeRenameEl.getAttribute('data-rename-idx'), 10);
+        if (!Number.isInteger(idx)) return;
+        const prevName = activeTarget.costumes && activeTarget.costumes[idx] ? activeTarget.costumes[idx].name : '';
+        try {
+          const updated = Sb3Bridge.renameCostumeAsset(state.projectJson, targetIdx, idx, costumeRenameEl.value);
+          if (updated.name !== prevName) {
+            if (preview) {
+              preview.syncProjectAssets(state.projectJson, state.assetsMap);
+              preview.render();
+            }
+            renderAssetsView();
+            projectDirty = true;
+            scheduleAutosave();
+            setStatus(i18nT('asset_renamed', { name: updated.name }));
+          }
+        } catch (err) {
+          costumeRenameEl.value = prevName;
+          setStatus(err && err.message ? err.message : i18nT('asset_rename_fail'), true);
+        }
+      };
+      costumeRenameEl.addEventListener('change', commitCostumeRename);
+      costumeRenameEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          costumeRenameEl.blur();
+        }
+      });
+    }
+
+    const soundRenameEl = document.getElementById('sound-rename-input');
+    if (soundRenameEl) {
+      const commitSoundRename = () => {
+        const idx = parseInt(soundRenameEl.getAttribute('data-rename-idx'), 10);
+        if (!Number.isInteger(idx)) return;
+        const prevName = activeTarget.sounds && activeTarget.sounds[idx] ? activeTarget.sounds[idx].name : '';
+        try {
+          const updated = Sb3Bridge.renameSoundAsset(state.projectJson, targetIdx, idx, soundRenameEl.value);
+          if (updated.name !== prevName) {
+            if (preview) preview.syncProjectAssets(state.projectJson, state.assetsMap);
+            renderAssetsView();
+            projectDirty = true;
+            scheduleAutosave();
+            setStatus(i18nT('asset_renamed', { name: updated.name }));
+          }
+        } catch (err) {
+          soundRenameEl.value = prevName;
+          setStatus(err && err.message ? err.message : i18nT('asset_rename_fail'), true);
+        }
+      };
+      soundRenameEl.addEventListener('change', commitSoundRename);
+      soundRenameEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          soundRenameEl.blur();
+        }
+      });
+    }
+
+    viewAssets.querySelectorAll('[data-asset-action]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
         const action = btn.getAttribute('data-asset-action');
         const tIdx = parseInt(btn.getAttribute('data-target-idx'), 10);
         const aIdx = parseInt(btn.getAttribute('data-asset-idx'), 10);
@@ -1592,6 +1852,7 @@ def catch_target():
           } else if (action === 'sound-up' || action === 'sound-down') {
             const nextIdx = action === 'sound-up' ? aIdx - 1 : aIdx + 1;
             Sb3Bridge.reorderSoundAsset(state.projectJson, tIdx, aIdx, nextIdx);
+            if (selectedSoundByTarget.get(tIdx) === aIdx) selectedSoundByTarget.set(tIdx, nextIdx);
             setStatus(i18nT('asset_reordered'));
           } else if (action === 'sound-delete') {
             if (playingSoundState && preview && typeof preview._stopAllSounds === 'function') {
@@ -1636,41 +1897,6 @@ def catch_target():
       };
     }
 
-    const nameInput = document.getElementById('sprite-prop-name');
-    const btnRename = document.getElementById('btn-rename-sprite');
-    const commitRename = () => {
-      if (!nameInput || !activeTarget || activeTarget.isStage) return;
-      const oldName = activeTarget.name;
-      try {
-        const updated = Sb3Bridge.renameSprite(state.projectJson, state.activeTargetIdx, nameInput.value);
-        if (preview && Array.isArray(preview.actors)) {
-          const actor = preview.actors.find((a) => !a.isStage && !a.isClone && a.name === oldName);
-          if (actor) actor.name = updated.name;
-        }
-        renderTargetTabs();
-        renderAssetsView();
-        if (preview) {
-          preview.syncProjectAssets(state.projectJson, state.assetsMap);
-          preview.render();
-        }
-        projectDirty = true;
-        scheduleAutosave();
-        setStatus(i18nT('rename_ok', { name: updated.name }));
-      } catch (err) {
-        setStatus(err && err.message ? err.message : i18nT('rename_fail'), true);
-        nameInput.value = oldName;
-      }
-    };
-    if (btnRename) btnRename.onclick = commitRename;
-    if (nameInput) {
-      nameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commitRename();
-        }
-      });
-    }
-
     const btnDelete = document.getElementById('btn-delete-sprite');
     if (btnDelete) {
       btnDelete.onclick = () => {
@@ -1713,27 +1939,15 @@ def catch_target():
       };
     }
 
-    const propX = document.getElementById('sprite-prop-x');
-    const propY = document.getElementById('sprite-prop-y');
-    const propSize = document.getElementById('sprite-prop-size');
-    const propDir = document.getElementById('sprite-prop-dir');
     const propRot = document.getElementById('sprite-prop-rot');
-    const propVis = document.getElementById('sprite-prop-visible');
     const propDrag = document.getElementById('sprite-prop-draggable');
-
-    const commitProps = () => {
+    const commitExtraProps = () => {
       if (!activeTarget || activeTarget.isStage) return;
       try {
         const updated = Sb3Bridge.updateSpriteProps(state.projectJson, state.activeTargetIdx, {
-          x: propX ? propX.value : undefined,
-          y: propY ? propY.value : undefined,
-          size: propSize ? propSize.value : undefined,
-          direction: propDir ? propDir.value : undefined,
           rotationStyle: propRot ? propRot.value : undefined,
-          visible: propVis ? propVis.checked : undefined,
           draggable: propDrag ? propDrag.checked : undefined
         });
-        if (propSize) propSize.value = updated.size;
         syncActorPropsInPreview(updated);
         projectDirty = true;
         scheduleAutosave();
@@ -1742,11 +1956,50 @@ def catch_target():
         setStatus(err && err.message ? err.message : i18nT('props_fail'), true);
       }
     };
-
-    [propX, propY, propSize, propDir, propRot, propVis, propDrag].forEach((el) => {
-      if (el) el.addEventListener('change', commitProps);
-    });
+    if (propRot) propRot.addEventListener('change', commitExtraProps);
+    if (propDrag) propDrag.addEventListener('change', commitExtraProps);
   }
+
+  document.addEventListener('pyscratch:rename-sprite', (e) => {
+    if (!state.projectJson) return;
+    const activeTarget = state.projectJson.targets[state.activeTargetIdx];
+    if (!activeTarget || activeTarget.isStage) return;
+    const oldName = activeTarget.name;
+    const nextName = e && e.detail ? e.detail.name : '';
+    try {
+      const updated = Sb3Bridge.renameSprite(state.projectJson, state.activeTargetIdx, nextName);
+      if (preview && Array.isArray(preview.actors)) {
+        const actor = preview.actors.find((a) => !a.isStage && !a.isClone && a.name === oldName);
+        if (actor) actor.name = updated.name;
+      }
+      renderTargetTabs();
+      renderAssetsView();
+      if (preview) {
+        preview.syncProjectAssets(state.projectJson, state.assetsMap);
+        preview.render();
+      }
+      projectDirty = true;
+      scheduleAutosave();
+      setStatus(i18nT('rename_ok', { name: updated.name }));
+    } catch (err) {
+      setStatus(err && err.message ? err.message : i18nT('rename_fail'), true);
+      const infoName = document.getElementById('sprite-info-name');
+      if (infoName) infoName.value = oldName;
+    }
+  });
+
+  document.addEventListener('pyscratch:sprite-visible', (e) => {
+    if (!state.projectJson) return;
+    const activeTarget = state.projectJson.targets[state.activeTargetIdx];
+    if (!activeTarget || activeTarget.isStage) return;
+    const visible = Boolean(e && e.detail && e.detail.visible);
+    try {
+      const updated = Sb3Bridge.updateSpriteProps(state.projectJson, state.activeTargetIdx, { visible });
+      syncActorPropsInPreview(updated);
+      projectDirty = true;
+      scheduleAutosave();
+    } catch (_) {}
+  });
 
   async function compressOversizedRasterCostumes() {
     if (typeof PyScratchInspector === 'undefined' || !state.projectJson || !state.assetsMap) return { count: 0, savedBytes: 0 };
@@ -1983,31 +2236,116 @@ def catch_target():
     editor.setSelectionRange(charIdx, charIdx + (lines[lineNum - 1] ? lines[lineNum - 1].length : 0));
   }
 
+  let showBlockMeta = false;
+
+  const C_BLOCK_OPCODES = new Set([
+    'control_repeat',
+    'control_forever',
+    'control_if',
+    'control_if_else',
+    'control_repeat_until'
+  ]);
+  const LOOP_C_OPCODES = new Set(['control_repeat', 'control_forever', 'control_repeat_until']);
+  const CAP_BLOCK_OPCODES = new Set(['control_stop', 'control_delete_this_clone', 'control_forever']);
+
+  function formatBlockLabelHtml(rawLabel) {
+    const str = String(rawLabel || '');
+    const tokenRe = /"([^"\n]*)"|\(([^()\n]{1,60})\)|(?<![\w#])(-?\d+(?:\.\d+)?)(?![\w])/g;
+    let out = '';
+    let lastIdx = 0;
+    let m;
+    while ((m = tokenRe.exec(str)) !== null) {
+      if (m.index > lastIdx) {
+        out += escapeHtml(str.slice(lastIdx, m.index));
+      }
+      if (m[1] !== undefined) {
+        const val = m[1];
+        if (/^#[0-9a-fA-F]{3,8}$/.test(val)) {
+          out += `<span class="sc-pill sc-pill-color"><span class="sc-color-swatch" style="background:${escapeHtml(val)}"></span>${escapeHtml(val)}</span>`;
+        } else {
+          out += `<span class="sc-pill sc-pill-str">${escapeHtml(val)}</span>`;
+        }
+      } else if (m[2] !== undefined) {
+        out += `<span class="sc-pill sc-pill-expr">${escapeHtml(m[2])}</span>`;
+      } else if (m[3] !== undefined) {
+        out += `<span class="sc-pill sc-pill-num">${escapeHtml(m[3])}</span>`;
+      }
+      lastIdx = m.index + m[0].length;
+    }
+    if (lastIdx < str.length) {
+      out += escapeHtml(str.slice(lastIdx));
+    }
+    return out;
+  }
+
   function renderBlocksTree(blocks) {
     if (!viewBlocks) return;
     viewBlocks.innerHTML = '';
+    viewBlocks.classList.toggle('show-meta', showBlockMeta);
+
     const tops = Object.entries(blocks)
       .filter(([, b]) => b.topLevel && !b.shadow)
       .sort((a, b) => (a[1].y || 0) - (b[1].y || 0));
 
+    const nonShadowCount = Object.values(blocks).filter((b) => b && !b.shadow).length;
+    const activeTarget = state.projectJson && state.projectJson.targets[state.activeTargetIdx];
+    const targetName = activeTarget ? activeTarget.name : '';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'blocks-toolbar';
+    toolbar.innerHTML = `
+      <span class="blocks-summary">${escapeHtml(targetName)} · ${escapeHtml(i18nT('blocks_count_label', { scripts: tops.length, blocks: nonShadowCount }))}</span>
+      <label class="blocks-meta-toggle">
+        <input type="checkbox" id="toggle-block-meta"${showBlockMeta ? ' checked' : ''} />
+        <span>${escapeHtml(i18nT('blocks_show_meta'))}</span>
+      </label>
+    `;
+    viewBlocks.appendChild(toolbar);
+
+    const toggleEl = toolbar.querySelector('#toggle-block-meta');
+    if (toggleEl) {
+      toggleEl.onchange = () => {
+        showBlockMeta = !!toggleEl.checked;
+        viewBlocks.classList.toggle('show-meta', showBlockMeta);
+      };
+    }
+
     if (tops.length === 0) {
-      viewBlocks.innerHTML =
-        `<p style="color: var(--wp-muted); font-size: 12px;">${escapeHtml(i18nT('blocks_empty'))}</p>`;
+      const emptyP = document.createElement('p');
+      emptyP.className = 'blocks-empty-msg';
+      emptyP.textContent = i18nT('blocks_empty');
+      viewBlocks.appendChild(emptyP);
       return;
     }
 
-    function createBlockRow(id, isHat = false) {
-      const info = PyScratchDecompiler.formatBlock(id, blocks);
-      const el = document.createElement('div');
-      el.className = isHat ? 'scratch-hat' : `scratch-block ${info.category}`;
+    const canvas = document.createElement('div');
+    canvas.className = 'blocks-canvas';
+
+    function makeBlockContent(info) {
       const lineBadge = info.line ? i18nT('line_badge', { line: info.line, opcode: info.opcode }) : info.opcode;
-      el.innerHTML = `<span>${escapeHtml(info.label)}</span><span class="block-meta">${escapeHtml(lineBadge)}</span>`;
+      return `<span class="sc-label">${formatBlockLabelHtml(info.label)}</span><span class="block-meta">${escapeHtml(lineBadge)}</span>`;
+    }
+
+    function bindJump(el, info) {
+      const lineBadge = info.line ? i18nT('line_badge', { line: info.line, opcode: info.opcode }) : info.opcode;
+      el.title = lineBadge;
       if (info.line) {
         el.onclick = (e) => {
           e.stopPropagation();
           focusEditorLine(info.line);
         };
       }
+    }
+
+    function createBlockRow(id, isHat = false) {
+      const info = PyScratchDecompiler.formatBlock(id, blocks);
+      const el = document.createElement('div');
+      const isCap = CAP_BLOCK_OPCODES.has(info.opcode);
+      el.className = isHat
+        ? `scratch-hat ${info.category}`
+        : `scratch-block ${info.category}${isCap ? ' is-cap' : ''}`;
+      el.innerHTML = makeBlockContent(info);
+      bindJump(el, info);
       return el;
     }
 
@@ -2016,25 +2354,62 @@ def catch_target():
       while (curr && blocks[curr] && !visited.has(curr)) {
         visited.add(curr);
         const b = blocks[curr];
-        const el = createBlockRow(curr, false);
-        container.appendChild(el);
+        if (C_BLOCK_OPCODES.has(b.opcode)) {
+          const info = PyScratchDecompiler.formatBlock(curr, blocks);
+          const isLoop = LOOP_C_OPCODES.has(b.opcode);
+          const isCap = b.opcode === 'control_forever';
+          const wrap = document.createElement('div');
+          wrap.className = `scratch-cblock ${info.category}${isCap ? ' is-cap' : ''}`;
 
-        if (b.inputs && b.inputs.SUBSTACK && b.inputs.SUBSTACK[1]) {
-          const nest = document.createElement('div');
-          nest.className = 'scratch-nested';
-          renderChain(b.inputs.SUBSTACK[1], nest, visited);
-          container.appendChild(nest);
-        }
-        if (b.inputs && b.inputs.SUBSTACK2 && b.inputs.SUBSTACK2[1]) {
-          const elseLbl = document.createElement('div');
-          elseLbl.className = 'scratch-block control';
-          elseLbl.innerHTML = `<span>${escapeHtml(i18nT('else_lbl'))}</span>`;
-          container.appendChild(elseLbl);
+          const top = document.createElement('div');
+          top.className = `cblock-top ${info.category}`;
+          top.innerHTML = makeBlockContent(info);
+          bindJump(top, info);
+          wrap.appendChild(top);
 
-          const nest2 = document.createElement('div');
-          nest2.className = 'scratch-nested';
-          renderChain(b.inputs.SUBSTACK2[1], nest2, visited);
-          container.appendChild(nest2);
+          const body1 = document.createElement('div');
+          body1.className = 'cblock-body';
+          const spine1 = document.createElement('div');
+          spine1.className = 'cblock-spine';
+          const inner1 = document.createElement('div');
+          inner1.className = 'cblock-inner';
+          if (b.inputs && b.inputs.SUBSTACK && b.inputs.SUBSTACK[1]) {
+            renderChain(b.inputs.SUBSTACK[1], inner1, visited);
+          }
+          body1.appendChild(spine1);
+          body1.appendChild(inner1);
+          wrap.appendChild(body1);
+
+          if (b.opcode === 'control_if_else') {
+            const elseBar = document.createElement('div');
+            elseBar.className = 'cblock-else';
+            elseBar.textContent = i18nT('else_lbl');
+            wrap.appendChild(elseBar);
+
+            const body2 = document.createElement('div');
+            body2.className = 'cblock-body';
+            const spine2 = document.createElement('div');
+            spine2.className = 'cblock-spine';
+            const inner2 = document.createElement('div');
+            inner2.className = 'cblock-inner';
+            if (b.inputs && b.inputs.SUBSTACK2 && b.inputs.SUBSTACK2[1]) {
+              renderChain(b.inputs.SUBSTACK2[1], inner2, visited);
+            }
+            body2.appendChild(spine2);
+            body2.appendChild(inner2);
+            wrap.appendChild(body2);
+          }
+
+          const footer = document.createElement('div');
+          footer.className = 'cblock-footer';
+          if (isLoop) {
+            footer.innerHTML = '<svg class="cblock-loop-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10a4.5 4.5 0 11-1.3-3.2"/><path d="M14 4v3.2h-3.2"/></svg>';
+          }
+          wrap.appendChild(footer);
+          container.appendChild(wrap);
+        } else {
+          const el = createBlockRow(curr, false);
+          container.appendChild(el);
         }
         curr = b.next;
       }
@@ -2046,7 +2421,14 @@ def catch_target():
       const hatEl = createBlockRow(hatId, true);
       group.appendChild(hatEl);
       if (hat.next) renderChain(hat.next, group);
-      viewBlocks.appendChild(group);
+      canvas.appendChild(group);
+    }
+    viewBlocks.appendChild(canvas);
+  }
+
+  function syncLayoutExtensions() {
+    if (typeof PyScratchLayout !== 'undefined' && typeof PyScratchLayout.syncExtensions === 'function' && state.projectJson) {
+      PyScratchLayout.syncExtensions(state.projectJson.extensions || []);
     }
   }
 
@@ -2057,6 +2439,7 @@ def catch_target():
       const stage = state.projectJson.targets.find((t) => t.isStage);
       const res = PyScratchCompiler.compileToScratch(editor.value, target, stage, state.projectJson);
       state.codeByTarget.set(state.activeTargetIdx, editor.value);
+      syncLayoutExtensions();
       renderBlocksTree(res.blocks);
       if (viewInspector && !viewInspector.classList.contains('hidden')) {
         renderInspectorView();
@@ -2101,6 +2484,7 @@ def catch_target():
         return null;
       }
     }
+    syncLayoutExtensions();
     return astByTargetIdx;
   }
 
@@ -2108,6 +2492,7 @@ def catch_target():
     state.projectJson = projectJson;
     state.assetsMap = assetsMap;
     state.codeByTarget.clear();
+    waveformPeaksCache.clear();
     state.errorLine = null;
     state.highlightedLine = null;
 
@@ -2128,6 +2513,7 @@ def catch_target():
     renderTargetTabs();
     renderAssetsView();
     renderDocsView();
+    syncLayoutExtensions();
 
     if (preview) {
       preview.syncProjectAssets(projectJson, assetsMap);
@@ -2229,7 +2615,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.10.0';
+  const DECOMPILER_VERSION = '1.11.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -2852,6 +3238,7 @@ def catch_target():
   document.addEventListener('pyscratch:tab', (e) => {
     const tab = e && e.detail ? e.detail.tab : '';
     if (tab === 'inspector') renderInspectorView();
+    else if (tab === 'costumes' || tab === 'sounds') renderAssetsView();
   });
 
   // Language switcher (UA | EN | RU)

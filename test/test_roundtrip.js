@@ -3381,14 +3381,105 @@ def h_gdx():
       assert.strictEqual(nextPlan.caretPos, 18, 'Zero-arg call must place caret after ()');
     }
 
-    // 22.4 5-locale HTML includes autocomplete.js?v=1.10.0
+    // 22.4 5-locale HTML includes autocomplete.js?v=<pkgVer>
+    const pkgVer22 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
     for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
       const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-      assert(html.includes('autocomplete.js?v=1.10.0'), `${rel} must load autocomplete.js?v=1.10.0`);
+      assert(html.includes(`autocomplete.js?v=${pkgVer22}`), `${rel} must load autocomplete.js?v=${pkgVer22}`);
     }
   }
 
-  console.log('ALL 22 TEST SUITES PASSED SUCCESSFULLY!');
+  // ---------------------------------------------------------------------------
+  // Test 23: v1.11.0 UX/UI 1:1 Scratch 3.0 Redesign (Asset Rename, Extension Library DOM, Blocks & Assets Viewer)
+  // ---------------------------------------------------------------------------
+  console.log('--- 23. Testing v1.11.0 UX/UI 1:1 Scratch 3.0 Redesign ---');
+  {
+    const Sb3Bridge = require('../js/sb3Bridge.js');
+
+    // 23.1 renameCostumeAsset (sprite costume + stage backdrop + block menu sync + round-trip)
+    const proj = createDefaultProject();
+    const stage = proj.projectJson.targets[0];
+    const sprite = proj.projectJson.targets[1];
+
+    // Compile script referencing costume1 and space_bg
+    compileToScratch(`@when_flag_clicked\ndef main():\n    switch_costume("costume1")\n    switch_backdrop("space_bg")\n`, sprite, stage, proj.projectJson);
+    compileToScratch(`@when_backdrop_switches("space_bg")\ndef on_bg():\n    next_backdrop()\n`, stage, stage, proj.projectJson);
+
+    // Reject empty and duplicate names
+    assert.throws(() => Sb3Bridge.renameCostumeAsset(proj.projectJson, 1, 0, '   '), 'Empty costume name must throw');
+    if (sprite.costumes.length > 1) {
+      assert.throws(
+        () => Sb3Bridge.renameCostumeAsset(proj.projectJson, 1, 0, sprite.costumes[1].name),
+        'Duplicate costume name must throw'
+      );
+    }
+
+    // Rename costume1 -> hero_idle
+    const rCost = Sb3Bridge.renameCostumeAsset(proj.projectJson, 1, 0, 'hero_idle');
+    assert.strictEqual(rCost.name, 'hero_idle');
+    assert.strictEqual(sprite.costumes[0].name, 'hero_idle');
+    const costumeMenu = Object.values(sprite.blocks).find((b) => b && b.opcode === 'looks_costume');
+    assert(costumeMenu && costumeMenu.fields.COSTUME[0] === 'hero_idle', 'looks_costume menu field must update to hero_idle');
+
+    // Rename backdrop space_bg -> galaxy_bg
+    const rBg = Sb3Bridge.renameCostumeAsset(proj.projectJson, 0, 0, 'galaxy_bg');
+    assert.strictEqual(rBg.name, 'galaxy_bg');
+    assert.strictEqual(stage.costumes[0].name, 'galaxy_bg');
+    const bgMenu = Object.values(sprite.blocks).find((b) => b && b.opcode === 'looks_backdrops');
+    assert(bgMenu && bgMenu.fields.BACKDROP[0] === 'galaxy_bg', 'looks_backdrops menu field must update to galaxy_bg');
+    const bgHat = Object.values(stage.blocks).find((b) => b && b.opcode === 'event_whenbackdropswitchesto');
+    assert(bgHat && bgHat.fields.BACKDROP[0] === 'galaxy_bg', 'event_whenbackdropswitchesto field must update to galaxy_bg');
+
+    // 23.2 renameSoundAsset (validation + sound_sounds_menu sync + .sb3 round-trip)
+    compileToScratch(`@when_flag_clicked\ndef main():\n    play_sound("pop")\n`, sprite, stage, proj.projectJson);
+    assert.throws(() => Sb3Bridge.renameSoundAsset(proj.projectJson, 1, 0, ''), 'Empty sound name must throw');
+    if (sprite.sounds.length > 1) {
+      assert.throws(() => Sb3Bridge.renameSoundAsset(proj.projectJson, 1, 0, sprite.sounds[1].name), 'Duplicate sound name must throw');
+    }
+    const rSnd = Sb3Bridge.renameSoundAsset(proj.projectJson, 1, 0, 'laser_pop');
+    assert.strictEqual(rSnd.name, 'laser_pop');
+    assert.strictEqual(sprite.sounds[0].name, 'laser_pop');
+    const sndMenu = Object.values(sprite.blocks).find((b) => b && b.opcode === 'sound_sounds_menu');
+    assert(sndMenu && sndMenu.fields.SOUND_MENU[0] === 'laser_pop', 'sound_sounds_menu field must update to laser_pop');
+
+    // Round-trip via .sb3 zip
+    const zipBytes = await saveSb3(proj.projectJson, proj.assetsMap, 'uint8array');
+    const reloaded = await loadSb3(zipBytes);
+    const reloadedStage = reloaded.projectJson.targets[0];
+    const reloadedSprite = reloaded.projectJson.targets[1];
+    assert.strictEqual(reloadedSprite.costumes[0].name, 'hero_idle', 'Renamed costume must survive .sb3 round-trip');
+    assert.strictEqual(reloadedSprite.sounds[0].name, 'laser_pop', 'Renamed sound must survive .sb3 round-trip');
+    assert.strictEqual(reloadedStage.costumes[0].name, 'galaxy_bg', 'Renamed backdrop must survive .sb3 round-trip');
+
+    // 23.3 Extension Library & Sprite Pane HTML DOM Contract across all 5 locales
+    const coreCats = ['motion', 'looks', 'sound', 'events', 'control', 'sensing', 'operators', 'variables', 'myblocks'];
+    const extCats = ['pen', 'music', 'text2speech', 'translate', 'videoSensing', 'makeymakey', 'wedo2', 'microbit', 'ev3', 'boost', 'gdxfor'];
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      assert(html.includes('id="btn-add-extension"'), `${rel} must contain #btn-add-extension`);
+      assert(html.includes('class="sprite-list-wrap"'), `${rel} must contain .sprite-list-wrap`);
+      for (const c of coreCats) {
+        assert(html.includes(`class="category-item" data-category="${c}"`), `${rel} core category ${c} must be visible by default`);
+      }
+      for (const e of extCats) {
+        assert(html.includes(`class="category-item ext-hidden" data-category="${e}" data-extension="true"`), `${rel} extension ${e} must be hidden by default with data-extension="true"`);
+        assert(html.includes(`data-group="${e}"`), `${rel} must retain flyout data-group="${e}"`);
+      }
+    }
+
+    // 23.4 Structural contracts in js/layout.js, js/app.js, style.css
+    const layoutSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'layout.js'), 'utf8');
+    assert(layoutSrc.includes('syncExtensions'), 'layout.js must expose syncExtensions');
+    assert(layoutSrc.includes('ext-modal'), 'layout.js must implement #ext-modal');
+    const appSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+    assert(appSrc.includes('URL.revokeObjectURL'), 'app.js must revoke blob URLs to avoid memory leaks');
+    assert(appSrc.includes('scratch-cblock'), 'app.js must render 1:1 Scratch 3.0 C-blocks');
+    assert(appSrc.includes('sc-pill'), 'app.js must render inline Scratch value pills');
+    const cssSrc = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+    assert(cssSrc.includes('.ext-modal-grid') && cssSrc.includes('.assets-workspace') && cssSrc.includes('.scratch-cblock'), 'style.css must style v1.11.0 components');
+  }
+
+  console.log('ALL 23 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {
