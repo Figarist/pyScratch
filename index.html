@@ -171,7 +171,7 @@
   </script>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="site.webmanifest" />
-  <link rel="stylesheet" href="style.css?v=1.6.0" />
+  <link rel="stylesheet" href="style.css?v=1.7.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">Для роботи pyScratch потрібен увімкнений JavaScript. Увімкніть його в налаштуваннях браузера й оновіть сторінку.</div></noscript>
@@ -558,9 +558,21 @@
       <h2>Чесно про обмеження</h2>
       <ul>
         <li>Це не повноцінний Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-рядки, <code>**</code> та вираз <code>a if b else c</code> не підтримуються — компілятор прямо про це повідомить.</li>
-        <li>Скрипти з блоками, яких конвертер поки не знає (наприклад, Video Sensing чи Makey Makey), залишаються в проєкті й зберігаються без змін, але в редакторі видно лише коментар — редагувати їх як код не можна.</li>
-        <li>Коментарі, прикріплені до блоків, які pyScratch генерує заново, під час збереження зникають.</li>
-        <li>Вбудована сцена — це спрощений симулятор, а не рушій Scratch: дотики перевіряються приблизно, ефекти «риб'яче око» й «вихор» не малюються, а <code>translate()</code> повертає текст без змін, бо попередній перегляд не ходить в інтернет. Остаточний результат завжди перевіряйте у Scratch.</li>
+        <li>Скрипти з блоками розширень, які ще в черзі (наприклад, Video Sensing, Makey Makey або LEGO WeDo 2.0), залишаються в проєкті й зберігаються без змін, але в редакторі видно лише коментар — редагувати їх як код поки не можна.</li>
+        <li>Вбудована сцена — це автономний Canvas 2D симулятор: <code>translate()</code> повертає текст без змін, бо попередній перегляд не ходить в інтернет, а WebGL-шейдери Scratch можуть мати дрібні відмінності. Остаточний результат завжди перевіряйте у Scratch.</li>
+      </ul>
+      <h2 id="roadmap">Історія оновлень і дорожня карта</h2>
+      <h3>Що вже додано</h3>
+      <ul>
+        <li><strong>v1.7.0</strong> — піксельно-точний hit-test костюмів (<code>touching()</code> і кліки по сцені), обернений / pivot-offset bounding-box для <code>if_on_edge_bounce()</code>, Canvas 2D шейдери ефектів «риб'яче око» (<code>fisheye</code>) та «вихор» (<code>whirl</code>), живий мікрофон Web Audio для <code>loudness()</code> і <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
+        <li><strong>v1.6.0</strong> — Python-синтаксис списків і рядків (1-based <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) і двостороннє збереження коментарів на блоках (<code>#</code> ↔ <code>target.comments</code>).</li>
+        <li><strong>v1.5.0–1.5.2</strong> — точний HSB/HSV рушій Олівця, швидкий синхронний <code>@warp</code> для 3D/Pen-проєктів, 5 мов інтерфейсу (UK, EN, PL, RU, KO) та захист редактора від автоперекладу браузера.</li>
+      </ul>
+      <h3>Що планується далі</h3>
+      <ul>
+        <li><strong>v1.8 (Камера та клавіатура)</strong> — повна підтримка розширень <strong>Video Sensing</strong> (жива вебкамера + рух у кадрі) і <strong>Makey Makey</strong>.</li>
+        <li><strong>v1.9 (Робототехніка та сенсори)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> і <strong>Go Direct Force &amp; Acceleration</strong> (компіляція/декомпіляція + Web Bluetooth у Chrome/Edge).</li>
+        <li><strong>v1.10 (IDE та асети)</strong> — видалення, прослуховування й зміна порядку образів і звуків, автодоповнення команд (Autocomplete) у редакторі коду.</li>
       </ul>
       <h2>Приватність: проєкт не залишає браузер</h2>
       <p>pyScratch працює повністю у вашому браузері. Файл .sb3 розпаковується й пакується на вашому пристрої, нічого не завантажується на сервер, реєстрація не потрібна. Сторінка лише рахує анонімні відвідування без cookie. Кнопка «Поділитися» записує ваш код просто в посилання, тож його побачить кожен, хто отримає це посилання.</p>
@@ -593,15 +605,15 @@
   </div>
 
   <script defer src="vendor/jszip.min.js"></script>
-  <script defer src="js/messages.js?v=1.6.0"></script>
-  <script defer src="js/sb3Bridge.js?v=1.6.0"></script>
-  <script defer src="js/compiler.js?v=1.6.0"></script>
-  <script defer src="js/decompiler.js?v=1.6.0"></script>
-  <script defer src="js/preview.js?v=1.6.0"></script>
-  <script defer src="js/i18n.js?v=1.6.0"></script>
-  <script defer src="js/inspector.js?v=1.6.0"></script>
-  <script defer src="js/layout.js?v=1.6.0"></script>
-  <script defer src="js/app.js?v=1.6.0"></script>
+  <script defer src="js/messages.js?v=1.7.0"></script>
+  <script defer src="js/sb3Bridge.js?v=1.7.0"></script>
+  <script defer src="js/compiler.js?v=1.7.0"></script>
+  <script defer src="js/decompiler.js?v=1.7.0"></script>
+  <script defer src="js/preview.js?v=1.7.0"></script>
+  <script defer src="js/i18n.js?v=1.7.0"></script>
+  <script defer src="js/inspector.js?v=1.7.0"></script>
+  <script defer src="js/layout.js?v=1.7.0"></script>
+  <script defer src="js/app.js?v=1.7.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

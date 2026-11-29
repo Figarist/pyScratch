@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.6.0" />
+  <link rel="stylesheet" href="../style.css?v=1.7.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">Для работы pyScratch нужен включённый JavaScript. Включите его в настройках браузера и обновите страницу.</div></noscript>
@@ -559,10 +559,22 @@
       <h2>Честно об ограничениях</h2>
       <ul>
         <li>Это не полноценный Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-строки, <code>**</code> и выражение <code>a if b else c</code> не поддерживаются — компилятор прямо об этом сообщит.</li>
-        <li>Скрипты с блоками, которых конвертер пока не знает (например, Video Sensing или Makey Makey), остаются в проекте и сохраняются без изменений, но в редакторе виден только комментарий — редактировать их как код нельзя.</li>
-        <li>Комментарии, прикреплённые к блокам, которые pyScratch генерирует заново, при сохранении пропадают.</li>
-        <li>Встроенная сцена — упрощённый симулятор, а не движок Scratch: касания проверяются приблизительно, эффекты «рыбий глаз» и «вихрь» не отрисовываются, а <code>translate()</code> возвращает текст без изменений, потому что предпросмотр не выходит в интернет. Окончательный результат всегда проверяйте в Scratch.</li>
+        <li>Скрипты с блоками расширений, которые ещё в очереди (например, Video Sensing, Makey Makey или LEGO WeDo 2.0), остаются в проекте и сохраняются без изменений, но в редакторе пока виден только комментарий.</li>
+        <li>Встроенная сцена — автономный Canvas 2D симулятор: <code>translate()</code> возвращает текст без изменений, потому что предпросмотр не выходит в интернет, а между Canvas 2D и WebGL-движком Scratch возможны мелкие отличия. Окончательный результат всегда проверяйте в Scratch.</li>
         <li>Сообщения об ошибках компилятора, подписи дерева блоков и служебные комментарии конвертера переведены на пять языков: украинский, английский, польский, русский и корейский.</li>
+      </ul>
+      <h2 id="roadmap">История обновлений и дорожная карта</h2>
+      <h3>Что уже добавлено</h3>
+      <ul>
+        <li><strong>v1.7.0</strong> — попиксельный hit-test костюмов (<code>touching()</code> и клики по сцене), повёрнутый / pivot-offset bounding-box для <code>if_on_edge_bounce()</code>, Canvas 2D шейдеры эффектов «рыбий глаз» (<code>fisheye</code>) и «вихрь» (<code>whirl</code>), живой микрофон Web Audio для <code>loudness()</code> и <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
+        <li><strong>v1.6.0</strong> — Python-синтаксис списков и строк (1-based <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) и двустороннее сохранение комментариев на блоках (<code>#</code> ↔ <code>target.comments</code>).</li>
+        <li><strong>v1.5.0–1.5.2</strong> — точный HSB/HSV движок Пера, быстрый синхронный <code>@warp</code> для 3D/Pen-проектов, 5 языков интерфейса (UK, EN, PL, RU, KO) и защита редактора от автоперевода браузера.</li>
+      </ul>
+      <h3>Что планируется дальше</h3>
+      <ul>
+        <li><strong>v1.8 (Камера и ввод)</strong> — полная поддержка расширений <strong>Video Sensing</strong> (живая веб-камера и движение в кадре) и <strong>Makey Makey</strong>.</li>
+        <li><strong>v1.9 (Робототехника и датчики)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> и <strong>Go Direct Force &amp; Acceleration</strong> (компилятор/декомпилятор + Web Bluetooth в Chrome/Edge).</li>
+        <li><strong>v1.10 (IDE и ассеты)</strong> — удаление, прослушивание и изменение порядка костюмов и звуков, автодополнение команд (Autocomplete) в редакторе кода.</li>
       </ul>
       <h2>Приватность: проект не покидает браузер</h2>
       <p>pyScratch работает полностью в вашем браузере. Файл .sb3 распаковывается и упаковывается на вашем устройстве, ничего не загружается на сервер, регистрация не нужна. Страница только считает анонимные посещения без cookie. Кнопка «Поделиться» записывает ваш код прямо в ссылку, поэтому его увидит каждый, у кого есть эта ссылка.</p>
@@ -594,17 +606,17 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ru.js?v=1.6.0"></script>
+  <script defer src="../js/default-lang-ru.js?v=1.7.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.6.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.6.0"></script>
-  <script defer src="../js/compiler.js?v=1.6.0"></script>
-  <script defer src="../js/decompiler.js?v=1.6.0"></script>
-  <script defer src="../js/preview.js?v=1.6.0"></script>
-  <script defer src="../js/i18n.js?v=1.6.0"></script>
-  <script defer src="../js/inspector.js?v=1.6.0"></script>
-  <script defer src="../js/layout.js?v=1.6.0"></script>
-  <script defer src="../js/app.js?v=1.6.0"></script>
+  <script defer src="../js/messages.js?v=1.7.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.7.0"></script>
+  <script defer src="../js/compiler.js?v=1.7.0"></script>
+  <script defer src="../js/decompiler.js?v=1.7.0"></script>
+  <script defer src="../js/preview.js?v=1.7.0"></script>
+  <script defer src="../js/i18n.js?v=1.7.0"></script>
+  <script defer src="../js/inspector.js?v=1.7.0"></script>
+  <script defer src="../js/layout.js?v=1.7.0"></script>
+  <script defer src="../js/app.js?v=1.7.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

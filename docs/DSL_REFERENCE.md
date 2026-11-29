@@ -345,7 +345,7 @@ def draw_square():
 | `current_time(unit)` | `sensing_current` | Field `CURRENTMENU` (uppercased) | Units: `"year"`, `"month"` (`1..12`), `"date"`, `"dayofweek"` (`1=Sun..7=Sat`), `"hour"`, `"minute"`, `"second"`. (`StagePreview` also accepts `current(unit)`). |
 | `days_since_2000()` | `sensing_dayssince2000` | — | Fractional UTC days elapsed since `2000-01-01T00:00:00Z`. |
 | `username()` | `sensing_username` | — | Returns `"player"` in `StagePreview`. |
-| `loudness()` | `sensing_loudness` | — | Compiles/decompiles cleanly; returns `0` in `StagePreview`. |
+| `loudness()` | `sensing_loudness` | — | Compiles/decompiles cleanly; lazily samples live Web Audio microphone (`0..100`, or `-1` when denied/unavailable). |
 
 ```python
 @when_flag_clicked

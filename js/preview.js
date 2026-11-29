@@ -168,6 +168,145 @@
     };
   }
 
+  function computeActorBounds(x, y, direction, size, rotationStyle, metrics) {
+    const safeX = Number.isFinite(Number(x)) ? Number(x) : 0;
+    const safeY = Number.isFinite(Number(y)) ? Number(y) : 0;
+    const safeDir = Number.isFinite(Number(direction)) ? Number(direction) : 90;
+    const scale = Math.max(0.05, (Number.isFinite(Number(size)) ? Number(size) : 100) / 100);
+    let rad = ((safeDir - 90) * Math.PI) / 180;
+    let flipX = 1;
+    if (rotationStyle === "don't rotate") {
+      rad = 0;
+    } else if (rotationStyle === 'left-right') {
+      rad = 0;
+      if (((safeDir % 360) + 360) % 360 > 180) {
+        flipX = -1;
+      }
+    }
+    const drawW = metrics && Number.isFinite(Number(metrics.drawW)) ? Number(metrics.drawW) : 48;
+    const drawH = metrics && Number.isFinite(Number(metrics.drawH)) ? Number(metrics.drawH) : 48;
+    const drawRx = metrics && Number.isFinite(Number(metrics.drawRx)) ? Number(metrics.drawRx) : drawW / 2;
+    const drawRy = metrics && Number.isFinite(Number(metrics.drawRy)) ? Number(metrics.drawRy) : drawH / 2;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    if (drawW <= 0 || drawH <= 0) {
+      return {
+        left: safeX, right: safeX, bottom: safeY, top: safeY,
+        width: 0, height: 0,
+        rad, cos, sin, flipX, scale,
+        drawW: 0, drawH: 0, drawRx: 0, drawRy: 0
+      };
+    }
+
+    const x0 = -drawRx;
+    const x1 = drawW - drawRx;
+    const y0 = -drawRy;
+    const y1 = drawH - drawRy;
+    const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let left = Infinity;
+    let right = -Infinity;
+    let bottom = Infinity;
+    let top = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const sx = corners[i][0] * scale * flipX;
+      const sy = corners[i][1] * scale;
+      const wx = safeX + (sx * cos - sy * sin);
+      const wy = safeY - (sx * sin + sy * cos);
+      if (wx < left) left = wx;
+      if (wx > right) right = wx;
+      if (wy < bottom) bottom = wy;
+      if (wy > top) top = wy;
+    }
+    return {
+      left, right, bottom, top,
+      width: right - left, height: top - bottom,
+      rad, cos, sin, flipX, scale,
+      drawW, drawH, drawRx, drawRy
+    };
+  }
+
+  function applyPixelWarp(srcData, dstData, width, height, fisheye = 0, whirl = 0) {
+    const w = Math.floor(Number(width) || 0);
+    const h = Math.floor(Number(height) || 0);
+    if (w <= 0 || h <= 0 || !srcData || !dstData) return dstData;
+    const fishVal = Number.isFinite(Number(fisheye)) ? Number(fisheye) : 0;
+    const whirlVal = Number.isFinite(Number(whirl)) ? Number(whirl) : 0;
+    const hasWhirl = Math.abs(whirlVal) > 1e-6;
+    const hasFish = Math.abs(fishVal) > 1e-6;
+    if (!hasWhirl && !hasFish) {
+      dstData.set(srcData);
+      return dstData;
+    }
+    const whirlRad = (-whirlVal * Math.PI) / 180;
+    const fishPow = Math.max(0, (fishVal + 100) / 100);
+
+    for (let y = 0; y < h; y++) {
+      const v0 = (y + 0.5) / h;
+      for (let x = 0; x < w; x++) {
+        let u = (x + 0.5) / w;
+        let v = v0;
+
+        if (hasWhirl) {
+          const ox = u - 0.5;
+          const oy = v - 0.5;
+          const dist = Math.hypot(ox, oy);
+          if (dist < 0.5) {
+            const factor = 1 - dist / 0.5;
+            const angle = whirlRad * factor * factor;
+            const s = Math.sin(angle);
+            const c = Math.cos(angle);
+            u = c * ox - s * oy + 0.5;
+            v = s * ox + c * oy + 0.5;
+          }
+        }
+
+        if (hasFish) {
+          const vx = (u - 0.5) * 2;
+          const vy = (v - 0.5) * 2;
+          const len = Math.hypot(vx, vy);
+          if (len > 1e-9) {
+            const r = Math.pow(Math.min(len, 1), fishPow) * Math.max(1, len);
+            const sc = r / len;
+            u = 0.5 + vx * sc * 0.5;
+            v = 0.5 + vy * sc * 0.5;
+          }
+        }
+
+        const di = (y * w + x) * 4;
+        const sx = Math.floor(u * w);
+        const sy = Math.floor(v * h);
+        if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+          const si = (sy * w + sx) * 4;
+          dstData[di] = srcData[si];
+          dstData[di + 1] = srcData[si + 1];
+          dstData[di + 2] = srcData[si + 2];
+          dstData[di + 3] = srcData[si + 3];
+        } else {
+          dstData[di] = 0;
+          dstData[di + 1] = 0;
+          dstData[di + 2] = 0;
+          dstData[di + 3] = 0;
+        }
+      }
+    }
+    return dstData;
+  }
+
+  function computeRmsLoudness(samples) {
+    if (!samples || !samples.length) return 0;
+    const isByte = samples instanceof Uint8Array;
+    let sumSq = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const s = isByte ? (samples[i] - 128) / 128 : samples[i];
+      if (Number.isFinite(s)) sumSq += s * s;
+    }
+    const rms = Math.sqrt(sumSq / samples.length);
+    if (!(rms > 0)) return 0;
+    const scaled = Math.sqrt(rms * 1.63) * 100;
+    return Math.min(100, Math.max(0, Math.round(scaled)));
+  }
+
   function layoutMonitors(monitors) {
     const placed = [];
     const rectsOverlap = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
@@ -265,6 +404,14 @@
       this.visibleMonitors = new Set();
 
       this.imageCache = new Map();
+      this._alphaMaskCache = new Map();
+      this._micState = 'idle';
+      this._micStream = null;
+      this._micSource = null;
+      this._micAnalyser = null;
+      this._micBuffer = null;
+      this._micByteBuffer = null;
+      this._micEpoch = 0;
       this.backdrops = ['space_bg', 'level_2', 'grid_bg'];
       this.backdropColors = {
         space_bg: '#0c1016',
@@ -312,6 +459,250 @@
       }
     }
 
+    _getActorCostumeMetrics(actor) {
+      const costumeObj = actor && actor.costumes && actor.costumes[actor.currentCostume];
+      const cachedImg = costumeObj && costumeObj.md5ext ? this.imageCache.get(costumeObj.md5ext) : null;
+      if (cachedImg && cachedImg.complete) {
+        const nw = cachedImg.naturalWidth || cachedImg.width || 0;
+        const nh = cachedImg.naturalHeight || cachedImg.height || 0;
+        if (nw === 0 || nh === 0) {
+          return { res: 1, drawW: 0, drawH: 0, drawRx: 0, drawRy: 0, costumeObj, cachedImg };
+        }
+        const m = getCostumeMetrics(costumeObj, cachedImg);
+        return { ...m, costumeObj, cachedImg };
+      }
+      return { res: 1, drawW: 48, drawH: 48, drawRx: 24, drawRy: 24, costumeObj, cachedImg: null };
+    }
+
+    _getActorWorldBounds(actor) {
+      const metrics = this._getActorCostumeMetrics(actor);
+      const bounds = computeActorBounds(
+        actor ? actor.x : 0,
+        actor ? actor.y : 0,
+        actor ? actor.direction : 90,
+        actor ? actor.size : 100,
+        actor ? actor.rotationStyle : 'all around',
+        metrics
+      );
+      bounds._costumeObj = metrics.costumeObj;
+      bounds._cachedImg = metrics.cachedImg;
+      return bounds;
+    }
+
+    _getCostumeAlphaMask(costumeObj, img) {
+      if (!costumeObj || !costumeObj.md5ext || !img || !img.complete) return null;
+      const key = costumeObj.md5ext;
+      if (this._alphaMaskCache.has(key)) return this._alphaMaskCache.get(key);
+      if (img._alphaMask && img._alphaMask.alpha && img._alphaMask.width > 0 && img._alphaMask.height > 0) {
+        const { drawW, drawH } = getCostumeMetrics(costumeObj, img);
+        const normalized = {
+          width: img._alphaMask.width,
+          height: img._alphaMask.height,
+          scaleX: img._alphaMask.scaleX || (drawW > 0 ? img._alphaMask.width / drawW : 1),
+          scaleY: img._alphaMask.scaleY || (drawH > 0 ? img._alphaMask.height / drawH : 1),
+          alpha: img._alphaMask.alpha
+        };
+        this._alphaMaskCache.set(key, normalized);
+        return normalized;
+      }
+      const nw = img.naturalWidth || img.width || 0;
+      const nh = img.naturalHeight || img.height || 0;
+      if (nw <= 0 || nh <= 0) return null;
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+      try {
+        const MAX_DIM = 512;
+        const ratio = Math.min(1, MAX_DIM / Math.max(nw, nh));
+        const mw = Math.max(1, Math.round(nw * ratio));
+        const mh = Math.max(1, Math.round(nh * ratio));
+        const c = document.createElement('canvas');
+        if (!c || typeof c.getContext !== 'function') return null;
+        c.width = mw;
+        c.height = mh;
+        const mCtx = c.getContext('2d');
+        if (!mCtx || typeof mCtx.drawImage !== 'function' || typeof mCtx.getImageData !== 'function') return null;
+        mCtx.clearRect(0, 0, mw, mh);
+        mCtx.drawImage(img, 0, 0, mw, mh);
+        const imgData = mCtx.getImageData(0, 0, mw, mh);
+        if (!imgData || !imgData.data || imgData.data.length !== mw * mh * 4) return null;
+        const alpha = new Uint8Array(mw * mh);
+        const src = imgData.data;
+        for (let i = 0, p = 3; i < alpha.length; i++, p += 4) {
+          alpha[i] = src[p];
+        }
+        const { drawW, drawH } = getCostumeMetrics(costumeObj, img);
+        const mask = {
+          width: mw,
+          height: mh,
+          scaleX: drawW > 0 ? mw / drawW : 1,
+          scaleY: drawH > 0 ? mh / drawH : 1,
+          alpha
+        };
+        this._alphaMaskCache.set(key, mask);
+        return mask;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    _sampleActorAlphaAtWorld(actor, wx, wy, bounds = null) {
+      const b = bounds || this._getActorWorldBounds(actor);
+      if (b.drawW <= 0 || b.drawH <= 0) return false;
+      const dx = wx - actor.x;
+      const dy = -(wy - actor.y);
+      const ux = dx * b.cos + dy * b.sin;
+      const uy = -dx * b.sin + dy * b.cos;
+      const lx = ux / (b.scale * b.flipX);
+      const ly = uy / b.scale;
+      const px = lx + b.drawRx;
+      const py = ly + b.drawRy;
+      if (px < 0 || px >= b.drawW || py < 0 || py >= b.drawH) return false;
+      const mask = this._getCostumeAlphaMask(b._costumeObj, b._cachedImg);
+      if (!mask) return true;
+      const mx = Math.floor(px * mask.scaleX);
+      const my = Math.floor(py * mask.scaleY);
+      if (mx < 0 || mx >= mask.width || my < 0 || my >= mask.height) return false;
+      return mask.alpha[my * mask.width + mx] > 0;
+    }
+
+    _isPointTouchingActor(actor, wx, wy) {
+      if (!actor || actor.isStage || !actor.visible) return false;
+      const b = this._getActorWorldBounds(actor);
+      if (b.width <= 0 || b.height <= 0) return false;
+      if (wx < b.left || wx > b.right || wy < b.bottom || wy > b.top) return false;
+      return this._sampleActorAlphaAtWorld(actor, wx, wy, b);
+    }
+
+    _areActorsTouching(actorA, actorB) {
+      if (!actorA || !actorB || actorA === actorB || !actorA.visible || !actorB.visible) return false;
+      const bA = this._getActorWorldBounds(actorA);
+      const bB = this._getActorWorldBounds(actorB);
+      if (bA.width <= 0 || bA.height <= 0 || bB.width <= 0 || bB.height <= 0) return false;
+      const x0 = Math.max(bA.left, bB.left);
+      const x1 = Math.min(bA.right, bB.right);
+      const y0 = Math.max(bA.bottom, bB.bottom);
+      const y1 = Math.min(bA.top, bB.top);
+      if (x0 > x1 || y0 > y1) return false;
+      const ix0 = Math.floor(x0);
+      const ix1 = Math.ceil(x1);
+      const iy0 = Math.floor(y0);
+      const iy1 = Math.ceil(y1);
+      const area = Math.max(1, (ix1 - ix0 + 1) * (iy1 - iy0 + 1));
+      const step = Math.max(1, Math.floor(Math.sqrt(area / 40000)));
+      for (let wy = iy0; wy <= iy1; wy += step) {
+        for (let wx = ix0; wx <= ix1; wx += step) {
+          if (this._sampleActorAlphaAtWorld(actorA, wx, wy, bA) && this._sampleActorAlphaAtWorld(actorB, wx, wy, bB)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    _initMic() {
+      if (this._micState !== 'idle') return;
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      if (!nav || !nav.mediaDevices || typeof nav.mediaDevices.getUserMedia !== 'function') {
+        this._micState = 'unavailable';
+        return;
+      }
+      this._micState = 'requesting';
+      const epoch = ++this._micEpoch;
+      try {
+        const p = nav.mediaDevices.getUserMedia({ audio: true });
+        if (!p || typeof p.then !== 'function') {
+          this._micState = 'unavailable';
+          return;
+        }
+        p.then((stream) => {
+          if (epoch !== this._micEpoch || this._micState !== 'requesting') {
+            try {
+              if (stream && typeof stream.getTracks === 'function') {
+                stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+              }
+            } catch (_) {}
+            return;
+          }
+          const ctx = this._getAudioContext();
+          if (!ctx || typeof ctx.createAnalyser !== 'function' || typeof ctx.createMediaStreamSource !== 'function') {
+            try {
+              if (stream && typeof stream.getTracks === 'function') {
+                stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+              }
+            } catch (_) {}
+            this._micState = 'unavailable';
+            return;
+          }
+          try {
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            const source = ctx.createMediaStreamSource(stream);
+            source.connect(analyser);
+            this._micStream = stream;
+            this._micSource = source;
+            this._micAnalyser = analyser;
+            this._micBuffer = new Float32Array(analyser.fftSize || 1024);
+            this._micState = 'active';
+          } catch (_) {
+            try {
+              if (stream && typeof stream.getTracks === 'function') {
+                stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+              }
+            } catch (_) {}
+            this._micState = 'unavailable';
+          }
+        }).catch(() => {
+          if (epoch === this._micEpoch) this._micState = 'denied';
+        });
+      } catch (_) {
+        this._micState = 'unavailable';
+      }
+    }
+
+    _getMicLoudness() {
+      if (this._micState === 'idle') this._initMic();
+      if (this._micState !== 'active' || !this._micAnalyser) return -1;
+      try {
+        if (typeof this._micAnalyser.getFloatTimeDomainData === 'function') {
+          const size = this._micAnalyser.fftSize || 1024;
+          if (!this._micBuffer || !(this._micBuffer instanceof Float32Array) || this._micBuffer.length !== size) {
+            this._micBuffer = new Float32Array(size);
+          }
+          this._micAnalyser.getFloatTimeDomainData(this._micBuffer);
+          return computeRmsLoudness(this._micBuffer);
+        }
+        if (typeof this._micAnalyser.getByteTimeDomainData === 'function') {
+          const size = this._micAnalyser.fftSize || 1024;
+          if (!this._micByteBuffer || this._micByteBuffer.length !== size) {
+            this._micByteBuffer = new Uint8Array(size);
+          }
+          this._micAnalyser.getByteTimeDomainData(this._micByteBuffer);
+          return computeRmsLoudness(this._micByteBuffer);
+        }
+      } catch (_) {}
+      return -1;
+    }
+
+    _stopMic() {
+      this._micEpoch = (this._micEpoch || 0) + 1;
+      try {
+        if (this._micSource && typeof this._micSource.disconnect === 'function') this._micSource.disconnect();
+      } catch (_) {}
+      try {
+        if (this._micAnalyser && typeof this._micAnalyser.disconnect === 'function') this._micAnalyser.disconnect();
+      } catch (_) {}
+      try {
+        if (this._micStream && typeof this._micStream.getTracks === 'function') {
+          this._micStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+        }
+      } catch (_) {}
+      this._micStream = null;
+      this._micSource = null;
+      this._micAnalyser = null;
+      this._micBuffer = null;
+      this._micByteBuffer = null;
+      this._micState = 'idle';
+    }
+
     _getActorHalfSize(actor) {
       const scale = Math.max(0.05, (actor && actor.size !== undefined ? actor.size : 100) / 100);
       let halfW = 24 * scale;
@@ -356,10 +747,7 @@
       for (let i = sortedSprites.length - 1; i >= 0; i--) {
         const actor = sortedSprites[i];
         if (!actor.visible) continue;
-        const { halfW, halfH } = this._getActorHalfSize(actor);
-        const hitRadius = Math.max(halfW, halfH, 24 * (actor.size / 100));
-        const dist = Math.hypot(actor.x - this.mouseX, actor.y - this.mouseY);
-        if (dist <= hitRadius) {
+        if (this._isPointTouchingActor(actor, this.mouseX, this.mouseY)) {
           clickedSprite = true;
           if (actor.draggable) {
             this._draggingActor = actor;
@@ -756,6 +1144,9 @@
         for (const key of Array.from(this.imageCache.keys())) {
           if (!assetsMap.has(key)) this.imageCache.delete(key);
         }
+        for (const key of Array.from(this._alphaMaskCache.keys())) {
+          if (!assetsMap.has(key)) this._alphaMaskCache.delete(key);
+        }
         for (const key of Array.from(this._audioBufferCache.keys())) {
           if (!assetsMap.has(key)) this._audioBufferCache.delete(key);
         }
@@ -804,6 +1195,7 @@
       this.startTime = Date.now();
       this._clearGreaterThanWatcher();
       this._stopAllSounds();
+      this._stopMic();
       this._cancelSpeech();
       this.musicTempo = 60;
       this.ttsVoice = 'ALTO';
@@ -1049,6 +1441,8 @@
       const effects = actor.effects || {};
       const pixelateVal = Number(effects.pixelate) || 0;
       const mosaicVal = Number(effects.mosaic) || 0;
+      const fisheyeVal = Number(effects.fisheye) || 0;
+      const whirlVal = Number(effects.whirl) || 0;
 
       const costumeObj = actor.costumes && actor.costumes[actor.currentCostume];
       const cachedImg = costumeObj && costumeObj.md5ext ? this.imageCache.get(costumeObj.md5ext) : null;
@@ -1057,6 +1451,9 @@
         const { drawW: w, drawH: h, drawRx: rx, drawRy: ry } = getCostumeMetrics(costumeObj, cachedImg);
 
         let drawable = cachedImg;
+        if (Math.abs(fisheyeVal) > 1e-6 || Math.abs(whirlVal) > 1e-6) {
+          drawable = this._warpDrawable(drawable, w, h, fisheyeVal, whirlVal);
+        }
         if (Math.abs(pixelateVal) > 0 && typeof document !== 'undefined' && typeof document.createElement === 'function') {
           const pFactor = Math.max(1, Math.min(32, Math.floor(Math.abs(pixelateVal) / 5) + 1));
           if (pFactor > 1) {
@@ -1069,7 +1466,7 @@
               const pCtx = pCanvas.getContext('2d');
               if (pCtx && typeof pCtx.drawImage === 'function') {
                 pCtx.clearRect(0, 0, pw, ph);
-                pCtx.drawImage(cachedImg, 0, 0, pw, ph);
+                pCtx.drawImage(drawable, 0, 0, pw, ph);
                 drawable = pCanvas;
                 ctx.imageSmoothingEnabled = false;
               }
@@ -1128,6 +1525,39 @@
       }
     }
 
+    _warpDrawable(drawable, drawW, drawH, fisheyeVal, whirlVal) {
+      if (Math.abs(fisheyeVal) <= 1e-6 && Math.abs(whirlVal) <= 1e-6) return drawable;
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return drawable;
+      try {
+        const ww = Math.max(1, Math.min(480, Math.round(drawW)));
+        const wh = Math.max(1, Math.min(360, Math.round(drawH)));
+        const srcCanvas = this._warpSrcCanvas || (this._warpSrcCanvas = document.createElement('canvas'));
+        const dstCanvas = this._warpDstCanvas || (this._warpDstCanvas = document.createElement('canvas'));
+        if (!srcCanvas || !dstCanvas || typeof srcCanvas.getContext !== 'function' || typeof dstCanvas.getContext !== 'function') {
+          return drawable;
+        }
+        srcCanvas.width = ww;
+        srcCanvas.height = wh;
+        dstCanvas.width = ww;
+        dstCanvas.height = wh;
+        const sCtx = srcCanvas.getContext('2d');
+        const dCtx = dstCanvas.getContext('2d');
+        if (!sCtx || !dCtx || typeof sCtx.getImageData !== 'function' || typeof dCtx.createImageData !== 'function' || typeof dCtx.putImageData !== 'function') {
+          return drawable;
+        }
+        sCtx.clearRect(0, 0, ww, wh);
+        sCtx.drawImage(drawable, 0, 0, ww, wh);
+        const srcImg = sCtx.getImageData(0, 0, ww, wh);
+        if (!srcImg || !srcImg.data) return drawable;
+        const dstImg = dCtx.createImageData(ww, wh);
+        applyPixelWarp(srcImg.data, dstImg.data, ww, wh, fisheyeVal, whirlVal);
+        dCtx.putImageData(dstImg, 0, 0);
+        return dstCanvas;
+      } catch (_) {
+        return drawable;
+      }
+    }
+
     render() {
       const ctx = this.ctx;
       if (!ctx) return;
@@ -1150,7 +1580,14 @@
         this._applyGraphicEffects(ctx, stageActor);
       }
       if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, 480, 360);
+        const stEff = (stageActor && stageActor.effects) || {};
+        const bgFish = Number(stEff.fisheye) || 0;
+        const bgWhirl = Number(stEff.whirl) || 0;
+        const bgDrawable =
+          Math.abs(bgFish) > 1e-6 || Math.abs(bgWhirl) > 1e-6
+            ? this._warpDrawable(bgImg, 480, 360, bgFish, bgWhirl)
+            : bgImg;
+        ctx.drawImage(bgDrawable, 0, 0, 480, 360);
       } else {
         const bg = this.backdropColors[this.currentBackdrop] || '#121820';
         ctx.fillStyle = bg;
@@ -1239,7 +1676,7 @@
         return (Date.now() - this.startTime) / 1000;
       }
       if (s === 'loudness') {
-        return 0;
+        return this._getMicLoudness();
       }
       return 0;
     }
@@ -1694,14 +2131,12 @@
     }
 
     _getActorPixelBox(actor) {
-      const cx = Math.round(this.toCanvasX(actor.x));
-      const cy = Math.round(this.toCanvasY(actor.y));
-      const { halfW, halfH } = this._getActorHalfSize(actor);
+      const b = this._getActorWorldBounds(actor);
       const pad = 4;
-      const x0 = Math.max(0, Math.floor(cx - halfW - pad));
-      const y0 = Math.max(0, Math.floor(cy - halfH - pad));
-      const x1 = Math.min(480, Math.ceil(cx + halfW + pad));
-      const y1 = Math.min(360, Math.ceil(cy + halfH + pad));
+      const x0 = Math.max(0, Math.floor(this.toCanvasX(b.left) - pad));
+      const y0 = Math.max(0, Math.floor(this.toCanvasY(b.top) - pad));
+      const x1 = Math.min(480, Math.ceil(this.toCanvasX(b.right) + pad));
+      const y1 = Math.min(360, Math.ceil(this.toCanvasY(b.bottom) + pad));
       return {
         x0,
         y0,
@@ -1892,7 +2327,7 @@
             case 'mouse_y': return this.mouseY;
             case 'mouse_down': return this.mouseDown;
             case 'timer': return Number(((Date.now() - this.startTime) / 1000).toFixed(2));
-            case 'loudness': return 0;
+            case 'loudness': return this._getMicLoudness();
             case 'tempo': return this.musicTempo;
             case 'language': return 'en';
             case 'translate': return String(evalArg(0));
@@ -2007,16 +2442,15 @@
             case 'touching': {
               const target = String(evalArg(0));
               if (target === 'edge' || target === '_edge_') {
-                const { halfW, halfH } = this._getActorHalfSize(actor);
-                return Math.abs(actor.x) >= 240 - halfW || Math.abs(actor.y) >= 180 - halfH;
+                if (!actor || actor.isStage) return false;
+                const b = this._getActorWorldBounds(actor);
+                return b.left <= -240 || b.right >= 240 || b.bottom <= -180 || b.top >= 180;
               }
               if (target === 'mouse' || target === '_mouse_') {
-                return Math.hypot(actor.x - this.mouseX, actor.y - this.mouseY) <= 24 * (actor.size / 100);
+                return this._isPointTouchingActor(actor, this.mouseX, this.mouseY);
               }
               const matches = this.actors.filter((a) => a !== actor && !a.isStage && a.name === target && a.visible);
-              return matches.some(
-                (other) => Math.hypot(actor.x - other.x, actor.y - other.y) <= 32 * ((actor.size + other.size) / 200)
-              );
+              return matches.some((other) => this._areActorsTouching(actor, other));
             }
             case 'touching_color': {
               if (!this.ctx || typeof this.ctx.getImageData !== 'function' || !actor || !actor.visible) return false;
@@ -2495,33 +2929,36 @@
           this.moveActorTo(actor, actor.x, actor.y + toScratchNumber(arg(0)));
           return undefined;
         case 'if_on_edge_bounce': {
-          const half = this._getActorHalfSize(actor);
-          const halfW = Math.min(half.halfW, 240);
-          const halfH = Math.min(half.halfH, 180);
-          const minX = -240 + halfW;
-          const maxX = 240 - halfW;
-          const minY = -180 + halfH;
-          const maxY = 180 - halfH;
+          const b = this._getActorWorldBounds(actor);
+          const overLeft = -240 - b.left;
+          const overRight = b.right - 240;
+          const overBottom = -180 - b.bottom;
+          const overTop = b.top - 180;
           const dirRad = (actor.direction * Math.PI) / 180;
           let dx = Math.sin(dirRad);
           let dy = Math.cos(dirRad);
           let bounced = false;
-          if (actor.x <= minX) {
-            actor.x = minX;
+          if (overLeft >= 0 && overRight < 0) {
             if (dx < -1e-9) { dx = -dx; bounced = true; }
-          } else if (actor.x >= maxX) {
-            actor.x = maxX;
+          } else if (overRight >= 0 && overLeft < 0) {
             if (dx > 1e-9) { dx = -dx; bounced = true; }
           }
-          if (actor.y <= minY) {
-            actor.y = minY;
+          if (overBottom >= 0 && overTop < 0) {
             if (dy < -1e-9) { dy = -dy; bounced = true; }
-          } else if (actor.y >= maxY) {
-            actor.y = maxY;
+          } else if (overTop >= 0 && overBottom < 0) {
             if (dy > 1e-9) { dy = -dy; bounced = true; }
           }
           if (bounced) {
             actor.direction = (Math.atan2(dx, dy) * 180) / Math.PI;
+          }
+          const b2 = this._getActorWorldBounds(actor);
+          if (b2.width <= 480) {
+            if (b2.left < -240) actor.x += -240 - b2.left;
+            else if (b2.right > 240) actor.x -= b2.right - 240;
+          }
+          if (b2.height <= 360) {
+            if (b2.bottom < -180) actor.y += -180 - b2.bottom;
+            else if (b2.top > 180) actor.y -= b2.top - 180;
           }
           return undefined;
         }
@@ -2920,6 +3357,7 @@
           this.isRunning = false;
           this.runId++;
           this._stopAllSounds();
+          this._stopMic();
           this._cancelSpeech();
           this._clearGreaterThanWatcher();
           if (this.pendingAskResolver) {
@@ -3092,6 +3530,9 @@
   StagePreview.rgbToHsb = rgbToHsb;
   StagePreview.getCostumeMetrics = getCostumeMetrics;
   StagePreview.computeFencedPos = computeFencedPos;
+  StagePreview.computeActorBounds = computeActorBounds;
+  StagePreview.applyPixelWarp = applyPixelWarp;
+  StagePreview.computeRmsLoudness = computeRmsLoudness;
   StagePreview.layoutMonitors = layoutMonitors;
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -3106,6 +3547,9 @@
       rgbToHsb,
       getCostumeMetrics,
       computeFencedPos,
+      computeActorBounds,
+      applyPixelWarp,
+      computeRmsLoudness,
       layoutMonitors
     };
   } else {

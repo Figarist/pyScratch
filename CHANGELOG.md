@@ -5,6 +5,23 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.7.0] - 2026-11-29
+
+### Added
+- **Rotated & Pivot-Offset Bounding Box (`js/preview.js`)**:
+  - Added `computeActorBounds()` and `_getActorWorldBounds()` accounting for sprite rotation, `rotationStyle` (`all around`, `left-right`, `don't rotate`), `bitmapResolution`, `size`, and `rotationCenterX`/`rotationCenterY`.
+  - Upgraded `if_on_edge_bounce()`, `touching("edge")`, and `_getActorPixelBox()` (`touching_color`, `color_is_touching_color`) to use accurate world bounds with post-bounce recomputation and oversized-sprite jitter protection.
+- **Pixel-Accurate Costume Hit-Testing (`js/preview.js`)**:
+  - Added cached offscreen alpha masks (`_alphaMaskCache`, pruned in `syncProjectAssets`, capped at 512 px) and world-to-local inverse transforms (`_sampleActorAlphaAtWorld`, `_isPointTouchingActor`, `_areActorsTouching`) for `touching("mouse")`, `touching(sprite)`, and `_handleCanvasClick()`, with graceful AABB fallback in headless mode.
+- **Canvas 2D `fisheye` & `whirl` Pixel Warping (`js/preview.js`)**:
+  - Added Scratch 3.0–compatible `applyPixelWarp()` and `_warpDrawable()` applied to sprites and Stage backdrops only when `fisheye !== 0 || whirl !== 0` (zero overhead on scenes without warp effects).
+- **Live Web Audio Microphone for `loudness()` (`js/preview.js`)**:
+  - Added lazy `navigator.mediaDevices.getUserMedia({ audio: true })` + Web Audio `AnalyserNode` RMS sampling (`computeRmsLoudness`, `_initMic`, `_getMicLoudness`, `_stopMic`) for `loudness()` and `@when_greater_than("loudness", val)`, returning `0..100` when active, `-1` when denied/unavailable (Scratch 3.0 standard), and releasing microphone tracks cleanly on `reset()` and `stop("all")`.
+- **On-Page Update History & Roadmap (`index.html`, `en/`, `pl/`, `ru/`, `ko/`)**:
+  - Added a localized Update History & Roadmap section (`#roadmap`) across all 5 locale pages showing shipped releases (`v1.5.0–1.7.0`) and planned milestones (`v1.8` Video Sensing + Makey Makey, `v1.9` LEGO WeDo 2.0 + robotics/hardware, `v1.10` Asset Manager & Autocomplete), and updated the Honest Limits notes.
+- **Tests & 4-Way Version Sync (`test/test_roundtrip.js`, `package.json`, `js/sb3Bridge.js`, `js/app.js`, 5 HTML files)**:
+  - Added Suite 19 covering rotated/pivot-offset bounds, alpha-mask donut/hole hit-testing, `fisheye`/`whirl` pixel warping, and mocked microphone `loudness()` lifecycle & cleanup; synced all 4 version points + `?v=1.7.0`.
+
 ## [1.6.0] - 2026-11-29
 
 ### Added

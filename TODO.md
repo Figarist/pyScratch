@@ -60,7 +60,7 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 | `motion_pointtowards` + `motion_pointtowards_menu` | `point_towards("mouse" \| sprite)` | Yes (menu or expr) | Yes | `[x]` |
 | `motion_changexby` / `motion_setx` | `change_x(dx)` / `set_x(x)` | Yes | Yes | `[x]` |
 | `motion_changeyby` / `motion_sety` | `change_y(dy)` / `set_y(y)` | Yes | Yes | `[x]` |
-| `motion_ifonedgebounce` | `if_on_edge_bounce()` | Yes | Half-size bounds | `[x]` |
+| `motion_ifonedgebounce` | `if_on_edge_bounce()` | Yes | Rotated/pivot bounds | `[x]` |
 | `motion_setrotationstyle` | `set_rotation_style(style)` | Yes | Yes | `[x]` |
 | `motion_xposition` / `motion_yposition` / `motion_direction` | `x_position()` / `y_position()` / `direction()` | Yes | Yes | `[x]` |
 
@@ -68,8 +68,8 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 - [x] **`glide_to(secs, "random" | "mouse" | sprite)`** (`motion_glideto` + `motion_glideto_menu`) in `compiler.js`, `decompiler.js` (including `formatBlockUk`), and `preview.js`.
 - [x] **Scratch 3.0 stage fencing (`v1.3.0`)**:
   - `moveActorTo()` (`js/preview.js`) uses `computeFencedPos()` to keep at least a 15 px visible margin of the sprite costume inside `[-240, 240] × [-180, 180]`.
-- [ ] **Accurate rotated/scaled costume bounding-box edge collision in `if_on_edge_bounce()`**:
-  - `js/preview.js` (`_getActorHalfSize` + `if_on_edge_bounce`) uses unrotated costume dimensions (scaled by `1 / bitmapResolution` and `size / 100`) rather than calculating the rotated & pivot-offset bounding box against `[-240, 240] × [-180, 180]`.
+- [x] **Accurate rotated/scaled costume bounding-box edge collision in `if_on_edge_bounce()` (`v1.7.0`)**:
+  - `computeActorBounds()` and `_getActorWorldBounds()` in `js/preview.js` compute the rotated, flipped, and pivot-offset bounding box against `[-240, 240] × [-180, 180]`.
 
 ---
 
@@ -87,7 +87,7 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 | `looks_gotofrontback` | `go_to_layer("front" \| "back")` | Yes | Yes (`layerOrder`) | `[x]` |
 | `looks_goforwardbackwardlayers` | `change_layer("forward" \| "backward", num)` | Yes | Yes (`layerOrder`) | `[x]` |
 | `looks_changesizeby` / `looks_setsizeto` | `change_size(d)` / `set_size(s)` | Yes | Yes | `[x]` |
-| `looks_changeeffectby` / `looks_seteffectto` / `looks_cleargraphiceffects` | `change_effect(eff, d)` / `set_effect(eff, v)` / `clear_effects()` | Yes | `color`, `ghost`, `brightness`, `pixelate`, `mosaic` | `[x]` |
+| `looks_changeeffectby` / `looks_seteffectto` / `looks_cleargraphiceffects` | `change_effect(eff, d)` / `set_effect(eff, v)` / `clear_effects()` | Yes | All 7 effects (`color`, `ghost`, `brightness`, `pixelate`, `mosaic`, `fisheye`, `whirl`) | `[x]` |
 | `looks_show` / `looks_hide` | `show()` / `hide()` | Yes | Yes | `[x]` |
 | `looks_costumenumbername` | `costume_number()` / `costume_name()` | Yes | Yes | `[x]` |
 | `looks_backdropnumbername` | `backdrop_number()` / `backdrop_name()` | Yes | Yes | `[x]` |
@@ -98,8 +98,8 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 - [x] **`go_to_layer("front" | "back")`** (`looks_gotofrontback`) and **`change_layer("forward" | "backward", num)`** (`looks_goforwardbackwardlayers`) with dynamic `layerOrder` sorting in `StagePreview.render()` and `_handleCanvasClick()`.
 - [x] **`bitmapResolution` scaling (`1 / bitmapResolution`) for imported PNG/JPG costumes (`v1.3.0`)**:
   - `getCostumeMetrics()`, `_drawActor()`, and `_getActorHalfSize()` in `js/preview.js` divide raster dimensions and rotation centers by `bitmapResolution`.
-- [ ] **Canvas 2D rendering for all 7 graphic effects**:
-  - `StagePreview` (`js/preview.js`) stores all 7 effects and renders `color` (`hue-rotate`), `ghost` (`globalAlpha`), `brightness` (`brightness()` filter), `pixelate` (offscreen downscaled canvas), and `mosaic` (tiled draw), plus applies effects to the Stage backdrop; **however**, pixel-warping shaders for `fisheye` and `whirl` remain unimplemented.
+- [x] **Canvas 2D rendering for all 7 graphic effects (`v1.7.0`)**:
+  - `StagePreview` (`js/preview.js`) renders all 7 effects (`color`, `ghost`, `brightness`, `pixelate`, `mosaic`, plus Scratch-compatible Canvas 2D pixel-warping `applyPixelWarp()` for `fisheye` and `whirl` on both sprites and Stage backdrops).
 
 ---
 
@@ -149,28 +149,29 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 
 | Scratch 3.0 Opcode | Python DSL | Compiler / Decompiler | StagePreview | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `sensing_touchingobject` + menu | `touching("edge" \| "mouse" \| sprite)` | Yes (menu or expr) | Bounds/radius heuristic | `[x]` |
+| `sensing_touchingobject` + menu | `touching("edge" \| "mouse" \| sprite)` | Yes (menu or expr) | Pixel-accurate alpha masks | `[x]` |
 | `sensing_distanceto` + menu | `distance_to("mouse" \| sprite)` | Yes (menu or expr) | Yes | `[x]` |
 | `sensing_askandwait` / `sensing_answer` | `ask(question)` / `answer()` | Yes | Yes | `[x]` |
 | `sensing_keypressed` + `sensing_keyoptions` | `key_pressed(key)` | Yes | Yes | `[x]` |
 | `sensing_mousedown` / `sensing_mousex` / `sensing_mousey` | `mouse_down()` / `mouse_x()` / `mouse_y()` | Yes | Yes | `[x]` |
 | `sensing_timer` / `sensing_resettimer` | `timer()` / `reset_timer()` | Yes | Yes | `[x]` |
 | `sensing_of` + `sensing_of_object_menu` | `attribute_of(attribute, target)` | Yes | Yes | `[x]` |
-| `sensing_touchingcolor` | `touching_color("#rrggbb")` | Yes | Canvas `getImageData` box check | `[x]` |
-| `sensing_coloristouchingcolor` | `color_is_touching_color("#c1", "#c2")` | Yes | Canvas `getImageData` pair check | `[x]` |
+| `sensing_touchingcolor` | `touching_color("#rrggbb")` | Yes | Canvas `getImageData` rotated box check | `[x]` |
+| `sensing_coloristouchingcolor` | `color_is_touching_color("#c1", "#c2")` | Yes | Canvas `getImageData` rotated box check | `[x]` |
 | `sensing_setdragmode` | `set_drag_mode("draggable" \| "not draggable")` | Yes | Yes (live canvas drag) | `[x]` |
 | `sensing_current` | `current_time("year" \| "month" \| "date" \| "dayofweek" \| "hour" \| "minute" \| "second")` | Yes | Yes | `[x]` |
 | `sensing_dayssince2000` | `days_since_2000()` | Yes | Yes | `[x]` |
 | `sensing_username` | `username()` | Yes | Returns `"player"` | `[x]` |
-| `sensing_loudness` | `loudness()` | Yes | Returns `0` stub | `[x]` |
+| `sensing_loudness` | `loudness()` | Yes | Live Web Audio mic (`0..100`, `-1` if unavailable) | `[x]` |
 
 ### Remaining Sensing Parity Gaps
 - [x] **`attribute_of(attribute, target)`** (`sensing_of` + `sensing_of_object_menu`) across `compiler.js`, `decompiler.js`, and `preview.js` (reads sprite properties, stage properties, sprite-local `localVars`, and global `vars`).
-- [x] **`touching_color("#rrggbb")`** and **`color_is_touching_color("#c1", "#c2")`** via Canvas 2D `getImageData` pixel sampling in `_getActorPixelBox` (samples combined rendered canvas box around actor rather than separating sprite costume pixels from backdrop).
+- [x] **`touching_color("#rrggbb")`** and **`color_is_touching_color("#c1", "#c2")`** via Canvas 2D `getImageData` pixel sampling in `_getActorPixelBox` (using rotated/pivot-offset world bounds).
 - [x] **`set_drag_mode("draggable" | "not draggable")`** (`sensing_setdragmode`) + `target.draggable` inheritance + live mouse dragging on the Canvas stage in `StagePreview._bindCanvasMouse()`.
-- [ ] **Live microphone `AnalyserNode` for `loudness()`**:
-  - `current_time(unit)`, `days_since_2000()`, and `username()` (`"player"`) are implemented in `StagePreview`, while `loudness()` still returns a constant `0` instead of sampling Web Audio `AnalyserNode` microphone RMS (`0..100`, `-1` if unavailable).
-- [ ] **Pixel-accurate costume hit-testing** in `touching()` and `_handleCanvasClick()` (currently circular radius heuristic `24 * scale` / `32 * avgScale` / `_getActorHalfSize`).
+- [x] **Live microphone `AnalyserNode` for `loudness()` (`v1.7.0`)**:
+  - Lazy `getUserMedia({ audio: true })` + Web Audio `AnalyserNode` RMS sampling (`0..100`, `-1` when denied/unavailable) wired to `loudness()` and `@when_greater_than("loudness", ...)` with track cleanup on `reset()` and `stop("all")`.
+- [x] **Pixel-accurate costume hit-testing (`v1.7.0`)**:
+  - Cached offscreen alpha masks (`_alphaMaskCache`) + world-to-local inverse transforms for `touching("mouse")`, `touching(sprite)`, and `_handleCanvasClick()`.
 
 ---
 
@@ -234,10 +235,12 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 
 ## 12. Remaining Open Parity & UX Items
 
-- **Open Items**:
-  - `fisheye` and `whirl` Canvas 2D pixel-warping shaders.
-  - Rotated bounding-box `if_on_edge_bounce()` and pixel-accurate costume hit-testing in `touching()` / `_handleCanvasClick()`.
-  - Live microphone `AnalyserNode` for `loudness()`.
+- **Wave D (`v1.8.0`) — Camera & Input Extensions**:
+  - **Video Sensing** (`videoSensing_*`: live webcam `getUserMedia({ video: true })`, motion detection, video transparency, `@when_video_motion_greater_than`).
+  - **Makey Makey** (`makeymakey_*`: key & sequence hat blocks).
+- **Wave E (`v1.9.0`) — Robotics & Hardware Extensions**:
+  - **LEGO WeDo 2.0** (`wedo2_*`), **micro:bit**, **LEGO MINDSTORMS EV3**, **LEGO BOOST**, and **Go Direct Force & Acceleration** (compiler/decompiler + Web Bluetooth bridge in Chrome/Edge).
+- **Wave C (`v1.10.0`) — IDE UX & Asset Manager**:
   - Per-asset delete, sound preview, and reorder controls in `#view-assets`.
   - Code autocomplete / IntelliSense in the editor.
 

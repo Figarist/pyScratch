@@ -700,7 +700,7 @@ def inspect():
   assert.strictEqual(sim2.vars.yr, new Date().getFullYear(), 'current_time("year") must match current year');
   assert(sim2.vars.d2k > 9000, 'days_since_2000() must be > 9000');
   assert.strictEqual(sim2.vars.uname, 'player', 'username() must return "player"');
-  assert.strictEqual(sim2.vars.loud, 0, 'loudness() must return 0 in headless mode');
+  assert.strictEqual(sim2.vars.loud, -1, 'loudness() must return -1 when microphone is unavailable (Scratch 3.0 standard)');
   assert.strictEqual(sim2.vars.idx_two, 2, 'list_index_of("bag", "two") must return 2');
   assert(sim2.visibleMonitors.has('idx_two') && sim2.visibleMonitors.has('bag'), 'show_variable/show_list must register visible monitors');
   assert(sim2.hiddenMonitors.has('hidden_v') && sim2.hiddenMonitors.has('hidden_l'), 'hide_variable/hide_list must register hidden monitors');
@@ -2248,7 +2248,194 @@ def main():
     }
   }
 
-  console.log('ALL 18 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 19. Testing v1.7.0 Wave B: Rotated Bounds, Alpha-Mask Hit-Test, Pixel Warp & Live Mic Loudness ---');
+  {
+    // 19.1 Rotated & pivot-offset bounding box (computeActorBounds, touching("edge"), if_on_edge_bounce)
+    const wideMetrics = { drawW: 80, drawH: 20, drawRx: 40, drawRy: 10 };
+    const bHoriz = StagePreview.computeActorBounds(0, 0, 90, 100, 'all around', wideMetrics);
+    assert(Math.abs(bHoriz.width - 80) < 1e-6 && Math.abs(bHoriz.height - 20) < 1e-6, 'Horizontal 80x20 sprite bounds');
+    const bVert = StagePreview.computeActorBounds(0, 0, 0, 100, 'all around', wideMetrics);
+    assert(Math.abs(bVert.width - 20) < 1e-6 && Math.abs(bVert.height - 80) < 1e-6, '90-deg rotated sprite must swap width/height to 20x80');
+    const bNoRot = StagePreview.computeActorBounds(0, 0, 0, 100, "don't rotate", wideMetrics);
+    assert(Math.abs(bNoRot.width - 80) < 1e-6 && Math.abs(bNoRot.height - 20) < 1e-6, "don't rotate ignores direction");
+
+    const pivotMetrics = { drawW: 40, drawH: 20, drawRx: 0, drawRy: 10 };
+    const bFlipR = StagePreview.computeActorBounds(100, 0, 90, 100, 'left-right', pivotMetrics);
+    assert(Math.abs(bFlipR.left - 100) < 1e-6 && Math.abs(bFlipR.right - 140) < 1e-6, 'left-right facing right extends to +40');
+    const bFlipL = StagePreview.computeActorBounds(100, 0, -90, 100, 'left-right', pivotMetrics);
+    assert(Math.abs(bFlipL.left - 60) < 1e-6 && Math.abs(bFlipL.right - 100) < 1e-6, 'left-right facing left flips pivot to -40');
+
+    const bZero = StagePreview.computeActorBounds(10, 20, 45, 100, 'all around', { drawW: 0, drawH: 0, drawRx: 0, drawRy: 0 });
+    assert.strictEqual(bZero.width, 0);
+    assert.strictEqual(bZero.height, 0);
+
+    // Runtime touching("edge") & if_on_edge_bounce with pivot-offset costume
+    const simB = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    simB.imageCache.set('pivot.png', { complete: true, naturalWidth: 40, naturalHeight: 20 });
+    simB.sprite.costumes = [{ name: 'p', md5ext: 'pivot.png', bitmapResolution: 1, rotationCenterX: 0, rotationCenterY: 10 }];
+    simB.sprite.currentCostume = 0;
+    simB.sprite.x = 210;
+    simB.sprite.y = 0;
+    simB.sprite.direction = 90;
+    assert.strictEqual(simB.evalExpr({ type: 'Call', name: 'touching', args: [{ type: 'String', value: 'edge' }] }, simB.sprite, {}), true, 'Pivot-offset sprite at x=210 (right=250) must touch right edge');
+    simB._execSyncPrimitive({ name: 'if_on_edge_bounce', args: [] }, simB.runId, simB.sprite, {}, simB._createScriptCtx(simB.sprite, simB.runId), () => 0);
+    assert(Math.abs(simB.sprite.direction - (-90)) < 1e-6, `Expected bounce direction -90, got ${simB.sprite.direction}`);
+    assert.strictEqual(simB.sprite.x, 210, 'After 180-deg flip, pivot-offset sprite [170..210] is already inside stage');
+
+    // 19.2 Pixel-accurate alpha-mask hit-test: donut with transparent center hole
+    const donutAlpha = new Uint8Array(40 * 40);
+    for (let y = 0; y < 40; y++) {
+      for (let x = 0; x < 40; x++) {
+        const inHole = x >= 10 && x < 30 && y >= 10 && y < 30;
+        donutAlpha[y * 40 + x] = inHole ? 0 : 255;
+      }
+    }
+    const dotAlpha = new Uint8Array(6 * 6).fill(255);
+    const simHit = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    simHit.imageCache.set('donut.png', { complete: true, naturalWidth: 40, naturalHeight: 40, _alphaMask: { width: 40, height: 40, scaleX: 1, scaleY: 1, alpha: donutAlpha } });
+    simHit.imageCache.set('dot.png', { complete: true, naturalWidth: 12, naturalHeight: 12, _alphaMask: { width: 6, height: 6, scaleX: 1, scaleY: 1, alpha: dotAlpha } });
+    const donut = simHit.sprite;
+    donut.name = 'Donut';
+    donut.costumes = [{ name: 'd', md5ext: 'donut.png', bitmapResolution: 1, rotationCenterX: 20, rotationCenterY: 20 }];
+    donut.currentCostume = 0;
+    donut.x = 0;
+    donut.y = 0;
+    const dot = simHit._createDefaultSpriteActor('Dot');
+    dot.costumes = [{ name: 'pt', md5ext: 'dot.png', bitmapResolution: 2, rotationCenterX: 6, rotationCenterY: 6 }];
+    dot.currentCostume = 0;
+    dot.x = 0;
+    dot.y = 0;
+    simHit.actors.push(dot);
+
+    // Mouse in transparent hole vs on opaque ring
+    simHit.mouseX = 0;
+    simHit.mouseY = 0;
+    assert.strictEqual(simHit.evalExpr({ type: 'Call', name: 'touching', args: [{ type: 'String', value: 'mouse' }] }, donut, {}), false, 'Mouse inside transparent center hole must NOT touch Donut');
+    simHit.mouseX = 15;
+    simHit.mouseY = 0;
+    assert.strictEqual(simHit.evalExpr({ type: 'Call', name: 'touching', args: [{ type: 'String', value: 'mouse' }] }, donut, {}), true, 'Mouse on opaque outer ring MUST touch Donut');
+
+    // Sprite-to-sprite: Dot inside Donut hole vs on Donut ring
+    assert.strictEqual(simHit.evalExpr({ type: 'Call', name: 'touching', args: [{ type: 'String', value: 'Dot' }] }, donut, {}), false, 'Dot inside Donut transparent hole must NOT trigger touching("Dot")');
+    dot.x = 15;
+    assert.strictEqual(simHit.evalExpr({ type: 'Call', name: 'touching', args: [{ type: 'String', value: 'Dot' }] }, donut, {}), true, 'Dot on Donut opaque ring MUST trigger touching("Dot")');
+
+    // _handleCanvasClick falls through transparent hole to Stage, hits on opaque ring
+    const stageAct = simHit._createActorFromTarget({ name: 'Stage', isStage: true, costumes: [] });
+    simHit.actors.unshift(stageAct);
+    simHit._prepareActorAst(donut, parse(tokenize('@when_this_sprite_clicked\ndef on_c():\n    donut_clicks += 1\n')));
+    simHit._prepareActorAst(stageAct, parse(tokenize('@when_stage_clicked\ndef on_s():\n    stage_clicks += 1\n')));
+    simHit.isRunning = true;
+    dot.visible = false;
+    simHit.mouseX = 0;
+    simHit.mouseY = 0;
+    simHit._handleCanvasClick();
+    assert.strictEqual(simHit.vars.stage_clicks, 1, 'Click in transparent hole must fall through to Stage');
+    assert.strictEqual(simHit.vars.donut_clicks, undefined, 'Click in transparent hole must NOT fire Donut click');
+    simHit.mouseX = 15;
+    simHit._handleCanvasClick();
+    assert.strictEqual(simHit.vars.donut_clicks, 1, 'Click on opaque ring must fire Donut click');
+
+    // Stale _alphaMaskCache pruning on syncProjectAssets
+    simHit._alphaMaskCache.set('stale_mask.png', { width: 1, height: 1, alpha: new Uint8Array([255]) });
+    const pPrune = createDefaultProject();
+    simHit.syncProjectAssets(pPrune.projectJson, pPrune.assetsMap);
+    assert(!simHit._alphaMaskCache.has('stale_mask.png'), 'Stale _alphaMaskCache entry must be pruned');
+
+    // 19.3 Canvas 2D pixel-warping (applyPixelWarp for fisheye & whirl)
+    const W = 20;
+    const H = 20;
+    const srcPx = new Uint8ClampedArray(W * H * 4);
+    // Mark a red pixel at (14, 10) inside radius 0.5, and a blue pixel at corner (0, 0) outside radius 0.5
+    const markIdx = (10 * W + 14) * 4;
+    srcPx[markIdx] = 255; srcPx[markIdx + 3] = 255;
+    srcPx[2] = 255; srcPx[3] = 255;
+    const dstId = new Uint8ClampedArray(W * H * 4);
+    StagePreview.applyPixelWarp(srcPx, dstId, W, H, 0, 0);
+    assert.deepStrictEqual(dstId, srcPx, 'Zero fisheye & whirl must copy pixels verbatim');
+
+    const dstWhirl = new Uint8ClampedArray(W * H * 4);
+    StagePreview.applyPixelWarp(srcPx, dstWhirl, W, H, 0, 180);
+    assert.strictEqual(dstWhirl[2], 255, 'Whirl must leave corner outside radius 0.5 untouched');
+    assert.strictEqual(dstWhirl[markIdx], 0, 'Whirl must displace inner marker pixel away from (14, 10)');
+
+    const dstFish = new Uint8ClampedArray(W * H * 4);
+    StagePreview.applyPixelWarp(srcPx, dstFish, W, H, 150, 0);
+    assert.strictEqual(dstFish[markIdx], 0, 'Fisheye=150 must displace inner marker pixel');
+    const dstExtreme = new Uint8ClampedArray(W * H * 4);
+    StagePreview.applyPixelWarp(srcPx, dstExtreme, W, H, -250, 0);
+    assert.strictEqual(dstExtreme.length, W * H * 4, 'Fisheye < -100 must clamp safely without NaN/throw');
+
+    // 19.4 Lazy Web Audio AnalyserNode microphone (computeRmsLoudness, loudness(), cleanup)
+    assert.strictEqual(StagePreview.computeRmsLoudness(new Float32Array(64)), 0, 'Silence must yield loudness 0');
+    const midWave = new Float32Array(64).fill(0.25);
+    const midLoud = StagePreview.computeRmsLoudness(midWave);
+    assert(midLoud > 50 && midLoud < 80, `Expected mid-range loudness ~64, got ${midLoud}`);
+    assert.strictEqual(StagePreview.computeRmsLoudness(new Float32Array(64).fill(1.0)), 100, 'Full-scale wave must clamp to 100');
+    assert.strictEqual(StagePreview.computeRmsLoudness(new Uint8Array(64).fill(128)), 0, 'Uint8 silence (128) must yield 0');
+
+    const prevNav = global.navigator;
+    const prevWinMic = global.window;
+    try {
+      // Unavailable navigator -> -1
+      Object.defineProperty(global, 'navigator', { value: {}, configurable: true, writable: true });
+      const simNoMic = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      assert.strictEqual(simNoMic._getMicLoudness(), -1, 'Unavailable mic must return -1');
+      assert.strictEqual(simNoMic._micState, 'unavailable');
+
+      // Active mocked mic + track cleanup on reset()
+      let stoppedTracks = 0;
+      const mockStream = { getTracks: () => [{ stop() { stoppedTracks++; } }] };
+      Object.defineProperty(global, 'navigator', {
+        value: { mediaDevices: { getUserMedia: () => Promise.resolve(mockStream) } },
+        configurable: true,
+        writable: true
+      });
+      global.window = {
+        addEventListener() {},
+        AudioContext: function () {
+          this.createAnalyser = () => ({
+            fftSize: 64,
+            getFloatTimeDomainData(buf) { buf.fill(0.25); },
+            disconnect() {}
+          });
+          this.createMediaStreamSource = () => ({ connect() {}, disconnect() {} });
+        }
+      };
+      const simMic = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      assert.strictEqual(simMic._getMicLoudness(), -1, 'First call triggers lazy request and returns -1 while pending');
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(simMic._micState, 'active', 'Mic must transition to active after getUserMedia resolves');
+      const liveVal = simMic._getMicLoudness();
+      assert(liveVal > 50 && liveVal < 80, `Live mocked mic loudness must be ~64, got ${liveVal}`);
+      simMic.reset();
+      assert.strictEqual(stoppedTracks, 1, 'reset() must stop active microphone tracks');
+      assert.strictEqual(simMic._micState, 'idle', 'reset() must reset mic state to idle');
+
+      // Denied mic -> stays denied, returns -1 without re-prompting
+      let getUserMediaCalls = 0;
+      Object.defineProperty(global, 'navigator', {
+        value: {
+          mediaDevices: {
+            getUserMedia: () => { getUserMediaCalls++; return Promise.reject(new Error('Permission denied')); }
+          }
+        },
+        configurable: true,
+        writable: true
+      });
+      const simDeny = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      assert.strictEqual(simDeny._getMicLoudness(), -1);
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(simDeny._micState, 'denied');
+      assert.strictEqual(simDeny._getMicLoudness(), -1);
+      assert.strictEqual(getUserMediaCalls, 1, 'Denied mic must not re-prompt on subsequent loudness() reads');
+    } finally {
+      Object.defineProperty(global, 'navigator', { value: prevNav, configurable: true, writable: true });
+      global.window = prevWinMic;
+    }
+  }
+
+  console.log('ALL 19 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

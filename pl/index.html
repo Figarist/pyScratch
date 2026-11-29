@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.6.0" />
+  <link rel="stylesheet" href="../style.css?v=1.7.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch wymaga JavaScript. Włącz JavaScript w ustawieniach przeglądarki i odśwież stronę.</div></noscript>
@@ -559,10 +559,22 @@
       <h2>Uczciwe ograniczenia</h2>
       <ul>
         <li>To nie jest pełny Python: <code>import</code>, <code>class</code>, <code>return</code>, <code>break</code>, <code>continue</code>, <code>lambda</code>, <code>try</code>/<code>except</code>, <code>with</code>, f-stringi, <code>**</code> oraz wyrażenie <code>a if b else c</code> nie są obsługiwane — kompilator od razu o tym poinformuje.</li>
-        <li>Skrypty z blokami, których konwerter jeszcze nie zna (na przykład Video Sensing lub Makey Makey), pozostają w projekcie i są zapisywane bez zmian, ale w edytorze widać tylko komentarz i nie można ich edytować jako kodu.</li>
-        <li>Komentarze przypięte do bloków, które pyScratch generuje od nowa, znikają przy zapisie.</li>
-        <li>Wbudowana scena to uproszczony symulator, a nie silnik Scratcha: sprawdzanie dotyku jest przybliżone, efekty rybiego oka i wiru nie są rysowane, a <code>translate()</code> zwraca tekst bez zmian, ponieważ podgląd nie łączy się z internetem. Ostateczny wynik zawsze sprawdzaj w Scratchu.</li>
+        <li>Skrypty z blokami rozszerzeń będących jeszcze w planach (np. Video Sensing, Makey Makey czy LEGO WeDo 2.0) pozostają w projekcie i są zapisywane bez zmian, ale w edytorze widać na razie tylko komentarz.</li>
+        <li>Wbudowana scena to działający offline symulator Canvas 2D: <code>translate()</code> zwraca tekst bez zmian, ponieważ podgląd nie łączy się z internetem, a drobne różnice względem silnika WebGL Scratcha są możliwe. Ostateczny wynik zawsze sprawdzaj w Scratchu.</li>
         <li>Komunikaty o błędach kompilatora, etykiety drzewa bloków oraz komentarze generowane przez konwerter są dostępne w pięciu językach: ukraińskim, angielskim, polskim, rosyjskim i koreańskim.</li>
+      </ul>
+      <h2 id="roadmap">Historia aktualizacji i mapa drogowa</h2>
+      <h3>Już dodano</h3>
+      <ul>
+        <li><strong>v1.7.0</strong> — precyzyjne kolizje pikseli kostiumów (<code>touching()</code> i kliknięcia na scenie), obracany bounding-box z punktem obrotu dla <code>if_on_edge_bounce()</code>, efekty Canvas 2D <code>fisheye</code> i <code>whirl</code> oraz żywy mikrofon Web Audio dla <code>loudness()</code> i <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
+        <li><strong>v1.6.0</strong> — pythoniczna składnia list i napisów (indeksowanie od 1: <code>bag[i]</code>, <code>bag[i] = val</code>, <code>in</code> / <code>not in</code>, <code>len(bag)</code>) oraz dwukierunkowe zachowywanie komentarzy bloków (<code>#</code> ↔ <code>target.comments</code>).</li>
+        <li><strong>v1.5.0–1.5.2</strong> — dokładny model HSB/HSV dla Pióra, szybki synchroniczny <code>@warp</code> dla projektów 3D/Pióro, 5 języków interfejsu (UK, EN, PL, RU, KO) oraz ochrona edytora przed automatycznym tłumaczeniem przeglądarki.</li>
+      </ul>
+      <h3>Planowane dalej</h3>
+      <ul>
+        <li><strong>v1.8 (Kamera i wejście)</strong> — pełna obsługa rozszerzeń <strong>Video Sensing</strong> (kamera na żywo i wykrywanie ruchu) oraz <strong>Makey Makey</strong>.</li>
+        <li><strong>v1.9 (Robotyka i czujniki)</strong> — <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong> i <strong>Go Direct Force &amp; Acceleration</strong> (kompilator/dekompilator + Web Bluetooth w Chrome/Edge).</li>
+        <li><strong>v1.10 (IDE i zasoby)</strong> — usuwanie, odsłuch dźwięków i zmiana kolejności kostiumów oraz autouzupełnianie (Autocomplete) w edytorze kodu.</li>
       </ul>
       <h2>Prywatność: projekt nie opuszcza przeglądarki</h2>
       <p>pyScratch działa w całości w Twojej przeglądarce. Plik .sb3 jest rozpakowywany i pakowany na Twoim urządzeniu, nic nie jest wysyłane na serwer i nie ma kont ani rejestracji. Strona zlicza jedynie anonimowe wizyty bez plików cookie. Przycisk „Udostępnij” zapisuje kod bezpośrednio w samym linku, więc każdy, kto otrzyma ten link, będzie mógł zobaczyć ten kod.</p>
@@ -594,17 +606,17 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-pl.js?v=1.6.0"></script>
+  <script defer src="../js/default-lang-pl.js?v=1.7.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.6.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.6.0"></script>
-  <script defer src="../js/compiler.js?v=1.6.0"></script>
-  <script defer src="../js/decompiler.js?v=1.6.0"></script>
-  <script defer src="../js/preview.js?v=1.6.0"></script>
-  <script defer src="../js/i18n.js?v=1.6.0"></script>
-  <script defer src="../js/inspector.js?v=1.6.0"></script>
-  <script defer src="../js/layout.js?v=1.6.0"></script>
-  <script defer src="../js/app.js?v=1.6.0"></script>
+  <script defer src="../js/messages.js?v=1.7.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.7.0"></script>
+  <script defer src="../js/compiler.js?v=1.7.0"></script>
+  <script defer src="../js/decompiler.js?v=1.7.0"></script>
+  <script defer src="../js/preview.js?v=1.7.0"></script>
+  <script defer src="../js/i18n.js?v=1.7.0"></script>
+  <script defer src="../js/inspector.js?v=1.7.0"></script>
+  <script defer src="../js/layout.js?v=1.7.0"></script>
+  <script defer src="../js/app.js?v=1.7.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>
