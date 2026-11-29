@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.9.0" />
+  <link rel="stylesheet" href="../style.css?v=1.10.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch를 사용하려면 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 활성화한 후 페이지를 새로고침하세요.</div></noscript>
@@ -653,6 +653,7 @@
       <h2 id="roadmap">업데이트 기록 및 로드맵</h2>
       <h3>이미 적용된 기능</h3>
       <ul>
+        <li><strong>v1.10.0</strong> — <strong>에셋 관리자</strong>(모양·배경·소리 삭제, 오디오 미리듣기, 순서 변경 및 공유 에셋 안전 정리)와 오프라인 <strong>코드 자동 완성 / IntelliSense</strong>(명령어, <code>@when_*</code> 데코레이터, 5개 언어 설명, 변수·리스트·사용자 <code>def</code> 블록) 지원.</li>
         <li><strong>v1.9.0</strong> — Scratch 3.0 공식 하드웨어 확장 5종(53개 블록) 완전 지원: <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong>, <strong>Go Direct Force &amp; Acceleration</strong>(4계층 패리티, 지연 Web Bluetooth 브리지, 오프라인 기본값).</li>
         <li><strong>v1.8.0</strong> — <strong>Video Sensing</strong>(실시간 웹캠, 광학 움직임·방향 감지, 비디오 투명도, <code>@when_video_motion_greater_than</code>) 및 <strong>Makey Makey</strong>(<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>) 확장 기능 완전 지원.</li>
         <li><strong>v1.7.0</strong> — 모양 알파 마스크 기반 픽셀 단위 충돌 판정(<code>touching()</code> 및 무대 클릭), 회전·중심점 오프셋을 반영한 <code>if_on_edge_bounce()</code>, Canvas 2D <code>fisheye</code>·<code>whirl</code> 픽셀 워핑, <code>loudness()</code> 및 <code>@when_greater_than(&quot;loudness&quot;, ...)</code>용 실시간 Web Audio 마이크 지원.</li>
@@ -661,7 +662,7 @@
       </ul>
       <h3>다음 예정 기능</h3>
       <ul>
-        <li><strong>v1.10 (IDE 및 에셋)</strong> — 에셋 관리자에서 모양·소리 삭제/미리듣기/순서 변경, 코드 에디터 자동 완성(Autocomplete).</li>
+        <li><strong>다음 계획</strong> — <code>sivochka.com</code>의 Scratch→Python 인터랙티브 레슨 및 랜딩 페이지, UX 마감.</li>
       </ul>
       <h2>개인정보 보호: 프로젝트는 브라우저를 떠나지 않습니다</h2>
       <p>pyScratch는 완전히 브라우저 내부에서 실행됩니다. .sb3 파일의 압축 해제와 생성은 모두 사용자 기기에서 이루어지며, 서버로 아무것도 업로드되지 않고 계정이나 로그인이 필요 없습니다. 페이지에서는 쿠키 없이 익명 방문 수만 집계합니다. 「공유」 버튼은 코드를 링크 자체에 담기 때문에 해당 링크를 받은 사람은 그 코드를 볼 수 있습니다.</p>
@@ -693,17 +694,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ko.js?v=1.9.0"></script>
+  <script defer src="../js/default-lang-ko.js?v=1.10.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.9.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.9.0"></script>
-  <script defer src="../js/compiler.js?v=1.9.0"></script>
-  <script defer src="../js/decompiler.js?v=1.9.0"></script>
-  <script defer src="../js/preview.js?v=1.9.0"></script>
-  <script defer src="../js/i18n.js?v=1.9.0"></script>
-  <script defer src="../js/inspector.js?v=1.9.0"></script>
-  <script defer src="../js/layout.js?v=1.9.0"></script>
-  <script defer src="../js/app.js?v=1.9.0"></script>
+  <script defer src="../js/messages.js?v=1.10.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.10.0"></script>
+  <script defer src="../js/compiler.js?v=1.10.0"></script>
+  <script defer src="../js/decompiler.js?v=1.10.0"></script>
+  <script defer src="../js/preview.js?v=1.10.0"></script>
+  <script defer src="../js/i18n.js?v=1.10.0"></script>
+  <script defer src="../js/inspector.js?v=1.10.0"></script>
+  <script defer src="../js/layout.js?v=1.10.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.10.0"></script>
+  <script defer src="../js/app.js?v=1.10.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

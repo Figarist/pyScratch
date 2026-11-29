@@ -289,7 +289,7 @@
       meta: {
         semver: '3.0.0',
         vm: '2.3.0',
-        agent: 'pyScratch-1.9.0'
+        agent: 'pyScratch-1.10.0'
       }
     };
 
@@ -717,6 +717,86 @@
     return soundObj;
   }
 
+  function isAssetReferenced(projectJson, md5ext) {
+    if (!projectJson || !Array.isArray(projectJson.targets) || !md5ext) return false;
+    for (const t of projectJson.targets) {
+      if (!t) continue;
+      if (Array.isArray(t.costumes) && t.costumes.some((c) => c && c.md5ext === md5ext)) return true;
+      if (Array.isArray(t.sounds) && t.sounds.some((s) => s && s.md5ext === md5ext)) return true;
+    }
+    return false;
+  }
+
+  function deleteCostumeAsset(projectJson, assetsMap, targetIdx, costumeIdx) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.costumes) ? target.costumes : [];
+    if (!Number.isInteger(costumeIdx) || costumeIdx < 0 || costumeIdx >= list.length) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    if (list.length <= 1) {
+      throw new Error(tr(target.isStage ? 'sb3_delete_last_backdrop' : 'sb3_delete_last_costume'));
+    }
+    const [removed] = list.splice(costumeIdx, 1);
+    let cur = Number.isInteger(target.currentCostume) ? target.currentCostume : 0;
+    if (costumeIdx < cur) cur -= 1;
+    target.currentCostume = Math.max(0, Math.min(list.length - 1, cur));
+    if (assetsMap && removed && removed.md5ext && !isAssetReferenced(projectJson, removed.md5ext)) {
+      assetsMap.delete(removed.md5ext);
+    }
+    return removed;
+  }
+
+  function reorderCostumeAsset(projectJson, targetIdx, fromIdx, toIdx) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.costumes) ? target.costumes : [];
+    if (
+      !Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx >= list.length ||
+      !Number.isInteger(toIdx) || toIdx < 0 || toIdx >= list.length
+    ) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    if (fromIdx === toIdx) return list;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    const cur = Number.isInteger(target.currentCostume) ? target.currentCostume : 0;
+    if (cur === fromIdx) {
+      target.currentCostume = toIdx;
+    } else if (fromIdx < cur && cur <= toIdx) {
+      target.currentCostume = cur - 1;
+    } else if (toIdx <= cur && cur < fromIdx) {
+      target.currentCostume = cur + 1;
+    }
+    return list;
+  }
+
+  function deleteSoundAsset(projectJson, assetsMap, targetIdx, soundIdx) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.sounds) ? target.sounds : [];
+    if (!Number.isInteger(soundIdx) || soundIdx < 0 || soundIdx >= list.length) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    const [removed] = list.splice(soundIdx, 1);
+    if (assetsMap && removed && removed.md5ext && !isAssetReferenced(projectJson, removed.md5ext)) {
+      assetsMap.delete(removed.md5ext);
+    }
+    return removed;
+  }
+
+  function reorderSoundAsset(projectJson, targetIdx, fromIdx, toIdx) {
+    const target = validateTargetIndex(projectJson, targetIdx);
+    const list = Array.isArray(target.sounds) ? target.sounds : [];
+    if (
+      !Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx >= list.length ||
+      !Number.isInteger(toIdx) || toIdx < 0 || toIdx >= list.length
+    ) {
+      throw new Error(tr('sb3_bad_asset_index'));
+    }
+    if (fromIdx === toIdx) return list;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    return list;
+  }
+
   async function loadSb3(arrayBuffer) {
     if (typeof JSZip === 'undefined') {
       throw new Error(tr('sb3_no_jszip'));
@@ -816,6 +896,10 @@
     updateSpriteProps,
     addCostumeAsset,
     addSoundAsset,
+    deleteCostumeAsset,
+    reorderCostumeAsset,
+    deleteSoundAsset,
+    reorderSoundAsset,
     loadSb3,
     saveSb3,
     getTargetAssets

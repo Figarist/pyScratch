@@ -1512,8 +1512,29 @@
       const stage = projectJson.targets.find((t) => t.isStage);
       if (stage && Array.isArray(stage.costumes) && stage.costumes.length > 0) {
         this.backdrops = stage.costumes.map((c) => c.name);
+        const stageCur = Number.isInteger(stage.currentCostume)
+          ? Math.max(0, Math.min(stage.costumes.length - 1, stage.currentCostume))
+          : 0;
         if (!this.backdrops.includes(this.currentBackdrop)) {
-          this.currentBackdrop = this.backdrops[0];
+          this.currentBackdrop = this.backdrops[stageCur] || this.backdrops[0];
+        }
+      }
+
+      if (Array.isArray(this.actors)) {
+        for (const actor of this.actors) {
+          if (!actor || actor.isClone) continue;
+          const t = actor.isStage
+            ? stage
+            : projectJson.targets.find((x) => !x.isStage && x.name === actor.name);
+          if (!t) continue;
+          actor.costumes = Array.isArray(t.costumes) ? t.costumes : [];
+          actor.sounds = Array.isArray(t.sounds) ? t.sounds : [];
+          if (actor.costumes.length > 0) {
+            const cIdx = Number.isInteger(t.currentCostume) ? t.currentCostume : actor.currentCostume || 0;
+            actor.currentCostume = Math.max(0, Math.min(actor.costumes.length - 1, cIdx));
+          } else {
+            actor.currentCostume = 0;
+          }
         }
       }
 
@@ -2394,15 +2415,16 @@
       }
       const nav = typeof navigator !== 'undefined' ? navigator : null;
       if (!nav || !nav.bluetooth || typeof nav.bluetooth.requestDevice !== 'function') return null;
-      const epoch = ++this._bleEpoch;
+      const epoch = this._bleEpoch || 0;
       try {
         const device = await nav.bluetooth.requestDevice({
           filters: [{ services: [profile.serviceUuid] }],
           optionalServices: profile.ioServiceUuid ? [profile.ioServiceUuid] : []
         });
+        if (epoch !== (this._bleEpoch || 0)) return null;
         if (!device || !device.gatt || typeof device.gatt.connect !== 'function') return null;
         const server = await device.gatt.connect();
-        if (epoch !== this._bleEpoch) {
+        if (epoch !== (this._bleEpoch || 0)) {
           try { if (device.gatt.connected && typeof device.gatt.disconnect === 'function') device.gatt.disconnect(); } catch (_) {}
           return null;
         }
@@ -2473,7 +2495,7 @@
         case 'when_microbit_pin_connected':
           return Boolean(hw.microbit.pins[String(arg0 !== undefined ? arg0 : '0').trim()]);
         case 'when_ev3_button_pressed':
-          return Boolean(hw.ev3.buttons[String(arg0 !== undefined ? arg0 : '1').trim()]);
+          return Boolean(hw.ev3.buttons[this._normEv3SensorPort(arg0)]);
         case 'when_ev3_distance_less_than':
           return toScratchNumber(hw.ev3.distance) < toScratchNumber(arg0 !== undefined ? arg0 : 5);
         case 'when_ev3_brightness_less_than':
@@ -2512,6 +2534,18 @@
       const up = id.toUpperCase();
       const targets = up === 'ALL' ? ['A', 'B', 'C', 'D'] : up === 'AB' ? ['A', 'B'] : [hw.boost.motors[up] ? up : 'A'];
       for (const k of targets) fn(hw.boost.motors[k]);
+    }
+
+    _normEv3MotorPort(raw) {
+      const s = String(raw === undefined || raw === null || raw === '' ? 'A' : raw).trim().toUpperCase();
+      const idMap = { '0': 'A', '1': 'B', '2': 'C', '3': 'D' };
+      return Object.prototype.hasOwnProperty.call(idMap, s) ? idMap[s] : s;
+    }
+
+    _normEv3SensorPort(raw) {
+      const s = String(raw === undefined || raw === null || raw === '' ? '1' : raw).trim();
+      if (s === '0') return '1';
+      return s;
     }
 
     triggerBackdrop(bgName) {
@@ -2954,11 +2988,11 @@
             case 'microbit_tilted': return this._hwIsTilted(this.hardwareState.microbit.tiltX, this.hardwareState.microbit.tiltY, evalArg(0), 'front', 'back');
             case 'microbit_tilt_angle': return this._hwTiltAngle(this.hardwareState.microbit.tiltX, this.hardwareState.microbit.tiltY, evalArg(0), 'front', 'back');
             case 'ev3_motor_position': {
-              const p = String(evalArg(0) || 'A').trim().toUpperCase();
+              const p = this._normEv3MotorPort(evalArg(0));
               return this.hardwareState.ev3.motors[p] ? toScratchNumber(this.hardwareState.ev3.motors[p].position) : 0;
             }
             case 'ev3_button_pressed': {
-              const p = String(evalArg(0) || '1').trim();
+              const p = this._normEv3SensorPort(evalArg(0));
               return Boolean(this.hardwareState.ev3.buttons[p]);
             }
             case 'ev3_distance': return toScratchNumber(this.hardwareState.ev3.distance);
@@ -3889,7 +3923,7 @@
           this.hardwareState.microbit.text = '';
           return undefined;
         case 'ev3_set_motor_power': {
-          const port = String(arg(0) || 'A').trim().toUpperCase();
+          const port = this._normEv3MotorPort(arg(0));
           if (this.hardwareState.ev3.motors[port]) {
             this.hardwareState.ev3.motors[port].power = Math.max(-100, Math.min(100, toScratchNumber(arg(1))));
           }
@@ -4218,7 +4252,7 @@
         }
         case 'ev3_motor_clockwise':
         case 'ev3_motor_counter_clockwise': {
-          const port = String(arg(0) || 'A').trim().toUpperCase();
+          const port = this._normEv3MotorPort(arg(0));
           const secs = Math.max(0, toScratchNumber(arg(1)));
           const ok = await this._sleepCancellable(secs * 1000, scriptCtx);
           if (!ok) return 'RETURN_SCRIPT';

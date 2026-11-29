@@ -1813,6 +1813,153 @@ body.stage-fullscreen [data-stage-size] {
   font-weight: 700;
 }
 
+.asset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.asset-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--sc-workspace-bg);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-sm);
+}
+
+.asset-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.asset-item-row .badge {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.asset-action-btn {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: var(--sc-radius-sm);
+}
+
+.asset-action-btn.playing {
+  background: var(--sc-purple);
+  color: #FFFFFF;
+  border-color: var(--sc-purple);
+}
+
+.asset-action-btn.danger-ghost:hover:not(:disabled) {
+  background: #FFEBEF;
+  color: #B91C1C;
+  border-color: var(--sc-stop-red);
+}
+
+/* ==========================================================================
+   7b. Offline Code Autocomplete / IntelliSense Popup
+   ========================================================================== */
+.ac-popup {
+  position: absolute;
+  z-index: 35;
+  min-width: 220px;
+  max-width: min(360px, calc(100% - 16px));
+  max-height: 220px;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--sc-radius-md);
+  box-shadow: var(--sc-shadow-card);
+  padding: 4px;
+  font-family: var(--font-sans);
+}
+
+.ac-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: auto;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--sc-text);
+  border: 0;
+  border-radius: var(--sc-radius-sm);
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+}
+
+.ac-item:hover,
+.ac-item.active {
+  background: var(--sc-purple-tint);
+  color: var(--sc-purple-dark);
+}
+
+.ac-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.ac-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac-kind {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-tab-inactive);
+  color: var(--sc-text-muted);
+  flex: none;
+}
+
+.ac-kind-hat { background: #FFF4CC; color: #9A7200; }
+.ac-kind-cmd { background: #E3F0FF; color: #245FA8; }
+.ac-kind-rep { background: #E4F7E4; color: #266B26; }
+.ac-kind-var { background: #FFF0DB; color: #B85D00; }
+.ac-kind-local { background: #E8F4FF; color: #245FA8; }
+.ac-kind-list { background: #FFE8DB; color: #B84000; }
+.ac-kind-proc { background: #FFE6EB; color: #C21F40; }
+
+.ac-doc {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sc-text-muted);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ==========================================================================
    8. Drag-and-Drop .sb3 Overlay
    ========================================================================== */

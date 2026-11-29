@@ -2699,8 +2699,8 @@
           blocks[id].opcode = 'microbit_displaySymbol';
           blocks[id].inputs = {
             MATRIX: compileMenuOrExpr(a[0], 'matrix', 'MATRIX', '0101011111111110111000100', id, (v) => {
-              const clean = String(v).replace(/[^01]/g, '');
-              if (clean.length !== 25) {
+              const clean = String(v).replace(/\s+/g, '');
+              if (!/^[01]{25}$/.test(clean)) {
                 throw new CompileError(
                   tr('err_bad_choice', { value: v, what: '5x5 matrix', line: stmt.line, allowed: '"0101011111111110111000100" (25x 0/1)' }),
                   stmt.line

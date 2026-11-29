@@ -1330,9 +1330,53 @@ def catch_target():
     };
   }
 
+  let playingSoundState = null;
+
+  function renderCostumeRow(c, idx, total, targetIdx, insertFn) {
+    const isFirst = idx === 0;
+    const isLast = idx === total - 1;
+    const onlyOne = total <= 1;
+    const upTitle = escapeHtml(i18nT('asset_move_up'));
+    const downTitle = escapeHtml(i18nT('asset_move_down'));
+    const delTitle = escapeHtml(i18nT('asset_delete'));
+    return `<div class="asset-item-row">
+      <div class="asset-item-main">
+        <span class="badge" data-insert-code="${escapeHtml(`${insertFn}(${JSON.stringify(c.name)})`)}">${escapeHtml(c.name)}</span>
+      </div>
+      <div class="asset-actions">
+        <button type="button" class="asset-action-btn" data-asset-action="costume-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${isFirst ? ' disabled' : ''}>↑</button>
+        <button type="button" class="asset-action-btn" data-asset-action="costume-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${isLast ? ' disabled' : ''}>↓</button>
+        <button type="button" class="asset-action-btn danger-ghost" data-asset-action="costume-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}"${onlyOne ? ' disabled' : ''}>×</button>
+      </div>
+    </div>`;
+  }
+
+  function renderSoundRow(sndName, idx, total, targetIdx) {
+    const isFirst = idx === 0;
+    const isLast = idx === total - 1;
+    const key = `${targetIdx}:${sndName}`;
+    const isPlaying = playingSoundState && playingSoundState.key === key;
+    const playTitle = escapeHtml(i18nT(isPlaying ? 'asset_stop_sound' : 'asset_play_sound'));
+    const upTitle = escapeHtml(i18nT('asset_move_up'));
+    const downTitle = escapeHtml(i18nT('asset_move_down'));
+    const delTitle = escapeHtml(i18nT('asset_delete'));
+    return `<div class="asset-item-row">
+      <div class="asset-item-main">
+        <button type="button" class="asset-action-btn${isPlaying ? ' playing' : ''}" data-asset-action="sound-preview" data-target-idx="${targetIdx}" data-sound-name="${escapeHtml(sndName)}" title="${playTitle}" aria-label="${playTitle}">${isPlaying ? '■' : '▶'}</button>
+        <span class="badge" data-insert-code="${escapeHtml(`play_sound(${JSON.stringify(sndName)})`)}">${escapeHtml(sndName)}</span>
+      </div>
+      <div class="asset-actions">
+        <button type="button" class="asset-action-btn" data-asset-action="sound-up" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${upTitle}" aria-label="${upTitle}"${isFirst ? ' disabled' : ''}>↑</button>
+        <button type="button" class="asset-action-btn" data-asset-action="sound-down" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${downTitle}" aria-label="${downTitle}"${isLast ? ' disabled' : ''}>↓</button>
+        <button type="button" class="asset-action-btn danger-ghost" data-asset-action="sound-delete" data-target-idx="${targetIdx}" data-asset-idx="${idx}" title="${delTitle}" aria-label="${delTitle}">×</button>
+      </div>
+    </div>`;
+  }
+
   function renderAssetsView() {
     if (!viewAssets || !state.projectJson) return;
     const assets = Sb3Bridge.getTargetAssets(state.projectJson, state.assetsMap);
+    const stageIdx = state.projectJson.targets.findIndex((t) => t.isStage);
     const activeTarget = state.projectJson.targets[state.activeTargetIdx];
     const spritesCount = state.projectJson.targets.filter((t) => !t.isStage).length;
 
@@ -1393,32 +1437,26 @@ def catch_target():
             <span>${escapeHtml(i18nT('sp_costumes_hint'))}</span>
             <button id="btn-upload-costume" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_costume'))}</button>
           </div>
-          ${
-            activeCostumes
-              .map(
-                (c) =>
-                  `<span class="badge" data-insert-code="${escapeHtml(
-                    `switch_costume(${JSON.stringify(c.name)})`
-                  )}">${escapeHtml(c.name)}</span>`
-              )
-              .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-          }
+          <div class="asset-list">
+            ${
+              activeCostumes
+                .map((c, idx) => renderCostumeRow(c, idx, activeCostumes.length, state.activeTargetIdx, 'switch_costume'))
+                .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
+            }
+          </div>
         </div>
         <div class="assets-subblock">
           <div class="assets-subhead">
             <span>${escapeHtml(i18nT('sp_sounds_hint'))}</span>
             <button id="btn-upload-sound" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_sound'))}</button>
           </div>
-          ${
-            activeSounds
-              .map(
-                (snd) =>
-                  `<span class="badge" data-insert-code="${escapeHtml(
-                    `play_sound(${JSON.stringify(snd.name)})`
-                  )}">${escapeHtml(snd.name)}</span>`
-              )
-              .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-          }
+          <div class="asset-list">
+            ${
+              activeSounds
+                .map((snd, idx) => renderSoundRow(snd.name, idx, activeSounds.length, state.activeTargetIdx))
+                .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
+            }
+          </div>
         </div>
       </div>`);
     }
@@ -1428,16 +1466,13 @@ def catch_target():
         <h4>${escapeHtml(i18nT('backdrops_title'))}</h4>
         <button id="btn-upload-backdrop" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_backdrop'))}</button>
       </div>
-      ${
-        assets.backdrops
-          .map(
-            (b) =>
-              `<span class="badge" data-insert-code="${escapeHtml(
-                `switch_backdrop(${JSON.stringify(b.name)})`
-              )}">${escapeHtml(b.name)}</span>`
-          )
-          .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-      }
+      <div class="asset-list">
+        ${
+          assets.backdrops
+            .map((b, idx) => renderCostumeRow(b, idx, assets.backdrops.length, stageIdx >= 0 ? stageIdx : 0, 'switch_backdrop'))
+            .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
+        }
+      </div>
       ${
         activeTarget && activeTarget.isStage
           ? `<div class="assets-subblock">
@@ -1445,16 +1480,13 @@ def catch_target():
                 <span>${escapeHtml(i18nT('stage_sounds_hint'))}</span>
                 <button id="btn-upload-sound" class="asset-upload-btn">${escapeHtml(i18nT('sp_upload_sound'))}</button>
               </div>
-              ${
-                (assets.stageSounds || [])
-                  .map(
-                    (snd) =>
-                      `<span class="badge" data-insert-code="${escapeHtml(
-                        `play_sound(${JSON.stringify(snd)})`
-                      )}">${escapeHtml(snd)}</span>`
-                  )
-                  .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
-              }
+              <div class="asset-list">
+                ${
+                  (assets.stageSounds || [])
+                    .map((snd, idx) => renderSoundRow(snd, idx, (assets.stageSounds || []).length, stageIdx >= 0 ? stageIdx : 0))
+                    .join('') || `<span class="assets-hint">${escapeHtml(i18nT('none'))}</span>`
+                }
+              </div>
             </div>
             <p class="assets-hint" style="margin-top:8px;">${escapeHtml(i18nT('stage_hint'))}</p>`
           : ''
@@ -1509,6 +1541,77 @@ def catch_target():
       el.onclick = () => {
         const idx = parseInt(el.getAttribute('data-select-target'), 10);
         if (Number.isInteger(idx)) selectTarget(idx);
+      };
+    });
+
+    viewAssets.querySelectorAll('[data-asset-action]').forEach((btn) => {
+      btn.onclick = () => {
+        const action = btn.getAttribute('data-asset-action');
+        const tIdx = parseInt(btn.getAttribute('data-target-idx'), 10);
+        const aIdx = parseInt(btn.getAttribute('data-asset-idx'), 10);
+        if (!Number.isInteger(tIdx)) return;
+
+        if (action === 'sound-preview') {
+          const sndName = btn.getAttribute('data-sound-name') || '';
+          const key = `${tIdx}:${sndName}`;
+          if (playingSoundState && playingSoundState.key === key) {
+            playingSoundState = null;
+            if (preview && typeof preview._stopAllSounds === 'function') preview._stopAllSounds();
+            renderAssetsView();
+            return;
+          }
+          if (preview && typeof preview._stopAllSounds === 'function') preview._stopAllSounds();
+          const token = { key };
+          playingSoundState = token;
+          renderAssetsView();
+          if (preview && typeof preview.playProjectSound === 'function') {
+            const target = state.projectJson.targets[tIdx];
+            const actor = Array.isArray(preview.actors)
+              ? preview.actors.find((a) => !a.isClone && (target && target.isStage ? a.isStage : !a.isStage && a.name === (target && target.name)))
+              : preview.sprite;
+            Promise.resolve(preview.playProjectSound(sndName, actor || preview.sprite))
+              .catch(() => {})
+              .finally(() => {
+                if (playingSoundState === token) {
+                  playingSoundState = null;
+                  renderAssetsView();
+                }
+              });
+          }
+          return;
+        }
+
+        try {
+          if (action === 'costume-up' || action === 'costume-down') {
+            const nextIdx = action === 'costume-up' ? aIdx - 1 : aIdx + 1;
+            Sb3Bridge.reorderCostumeAsset(state.projectJson, tIdx, aIdx, nextIdx);
+            setStatus(i18nT('asset_reordered'));
+          } else if (action === 'costume-delete') {
+            const removed = Sb3Bridge.deleteCostumeAsset(state.projectJson, state.assetsMap, tIdx, aIdx);
+            setStatus(i18nT('asset_deleted', { name: removed.name }));
+          } else if (action === 'sound-up' || action === 'sound-down') {
+            const nextIdx = action === 'sound-up' ? aIdx - 1 : aIdx + 1;
+            Sb3Bridge.reorderSoundAsset(state.projectJson, tIdx, aIdx, nextIdx);
+            setStatus(i18nT('asset_reordered'));
+          } else if (action === 'sound-delete') {
+            if (playingSoundState && preview && typeof preview._stopAllSounds === 'function') {
+              playingSoundState = null;
+              preview._stopAllSounds();
+            }
+            const removed = Sb3Bridge.deleteSoundAsset(state.projectJson, state.assetsMap, tIdx, aIdx);
+            setStatus(i18nT('asset_deleted', { name: removed.name }));
+          }
+          if (preview) {
+            preview.syncProjectAssets(state.projectJson, state.assetsMap);
+            preview.render();
+          }
+          renderTargetTabs();
+          renderAssetsView();
+          projectDirty = true;
+          scheduleAutosave();
+        } catch (err) {
+          setStatus(err && err.message ? err.message : i18nT('asset_delete_fail'), true);
+        }
       };
     });
 
@@ -2126,7 +2229,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.9.0';
+  const DECOMPILER_VERSION = '1.10.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -2497,6 +2600,137 @@ def catch_target():
     });
   });
 
+  // Offline Code Autocomplete / IntelliSense popup
+  const acApi = typeof PyScratchAutocomplete !== 'undefined' ? PyScratchAutocomplete : null;
+  let acPopup = null;
+  const acState = { open: false, items: [], activeIdx: 0, ctx: null };
+  let acPaletteCache = null;
+
+  function getAcPaletteItems() {
+    if (acPaletteCache) return acPaletteCache;
+    acPaletteCache = Array.from(document.querySelectorAll('.palette-chip')).map((chip) => ({
+      insert: chip.getAttribute('data-insert') || '',
+      kind: chip.classList.contains('reporter') || chip.classList.contains('boolean') ? 'reporter' : 'command'
+    }));
+    return acPaletteCache;
+  }
+
+  function closeAutocomplete() {
+    acState.open = false;
+    acState.items = [];
+    acState.activeIdx = 0;
+    acState.ctx = null;
+    if (acPopup) acPopup.classList.add('hidden');
+  }
+
+  function positionAutocompletePopup(caretIndex) {
+    if (!acPopup || !editor || !editor.parentElement) return;
+    const stage = editor.parentElement;
+    const style = window.getComputedStyle(editor);
+    const padTop = parseFloat(style.paddingTop) || 12;
+    const padLeft = parseFloat(style.paddingLeft) || 14;
+    const lineHeight = parseFloat(style.lineHeight) || 21.6;
+    const fontSize = parseFloat(style.fontSize) || 13.5;
+    const charWidth = fontSize * 0.6;
+    const before = editor.value.slice(0, caretIndex);
+    const lines = before.split('\n');
+    const row = lines.length - 1;
+    const col = lines[row].length;
+    const rawLeft = padLeft + col * charWidth - editor.scrollLeft;
+    const rawTop = padTop + (row + 1) * lineHeight - editor.scrollTop;
+    const maxLeft = Math.max(8, stage.clientWidth - Math.min(360, stage.clientWidth - 16) - 8);
+    const left = Math.max(8, Math.min(rawLeft, maxLeft));
+    const popupH = Math.min(220, acState.items.length * 46 + 10);
+    const fitsBelow = rawTop + popupH <= stage.clientHeight - 6;
+    const top = fitsBelow ? Math.max(6, rawTop) : Math.max(6, rawTop - lineHeight - popupH - 4);
+    acPopup.style.left = `${Math.round(left)}px`;
+    acPopup.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderAutocompletePopup() {
+    if (!acPopup) return;
+    if (!acState.open || acState.items.length === 0) {
+      acPopup.classList.add('hidden');
+      return;
+    }
+    acPopup.innerHTML = acState.items
+      .map((item, idx) => {
+        const kindLabel = i18nT(`ac_kind_${item.kind}`) || item.kind;
+        const docHtml = item.doc ? `<span class="ac-doc">${escapeHtml(item.doc)}</span>` : '';
+        return `<button type="button" role="option" aria-selected="${idx === acState.activeIdx ? 'true' : 'false'}" class="ac-item${idx === acState.activeIdx ? ' active' : ''}" data-ac-idx="${idx}">
+          <span class="ac-item-top">
+            <span class="ac-label">${escapeHtml(item.label)}</span>
+            <span class="ac-kind ac-kind-${escapeHtml(item.kind)}">${escapeHtml(kindLabel)}</span>
+          </span>
+          ${docHtml}
+        </button>`;
+      })
+      .join('');
+    acPopup.classList.remove('hidden');
+    const activeEl = acPopup.querySelector('.ac-item.active');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function acceptAcSelection(index) {
+    if (!acApi || !acState.open || !editor) return;
+    const idx = Number.isInteger(index) ? index : acState.activeIdx;
+    const item = acState.items[idx];
+    const ctx = acState.ctx;
+    closeAutocomplete();
+    if (!item || !ctx) return;
+    const plan = acApi.computeInsertPlan(item, ctx);
+    replaceEditorRange(plan.text, plan.replaceStart, plan.replaceEnd, false);
+    editor.setSelectionRange(plan.caretPos, plan.caretPos);
+    captureEditorSelection();
+    updateCursorTelemetry();
+  }
+
+  function updateAutocomplete(force = false) {
+    if (!acApi || !editor) return;
+    if (editor.selectionStart !== editor.selectionEnd) {
+      closeAutocomplete();
+      return;
+    }
+    const ctx = acApi.getCompletionContext(editor.value, editor.selectionStart, force);
+    if (!ctx) {
+      closeAutocomplete();
+      return;
+    }
+    const catalog = acApi.buildCatalog({
+      paletteItems: getAcPaletteItems(),
+      source: editor.value
+    });
+    const items = acApi.filterSuggestions(catalog, ctx, 12);
+    if (items.length === 0) {
+      closeAutocomplete();
+      return;
+    }
+    acState.open = true;
+    acState.items = items;
+    acState.activeIdx = 0;
+    acState.ctx = ctx;
+    positionAutocompletePopup(ctx.start);
+    renderAutocompletePopup();
+  }
+
+  if (editor && editor.parentElement && acApi) {
+    acPopup = document.createElement('div');
+    acPopup.id = 'code-autocomplete';
+    acPopup.className = 'ac-popup hidden notranslate';
+    acPopup.setAttribute('translate', 'no');
+    acPopup.setAttribute('role', 'listbox');
+    acPopup.addEventListener('mousedown', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-ac-idx]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      const idx = parseInt(btn.getAttribute('data-ac-idx'), 10);
+      acceptAcSelection(idx);
+    });
+    editor.parentElement.appendChild(acPopup);
+  }
+
   // Editor events
   if (editor) {
     editor.addEventListener('input', () => {
@@ -2507,16 +2741,17 @@ def catch_target():
       updateEditorDecorations();
       updateCursorTelemetry();
       compileCurrent(false);
+      updateAutocomplete(false);
     });
 
     const onCursorMove = () => {
       captureEditorSelection();
       updateCursorTelemetry();
     };
-    editor.addEventListener('click', onCursorMove);
+    editor.addEventListener('click', () => { onCursorMove(); closeAutocomplete(); });
     editor.addEventListener('keyup', onCursorMove);
     editor.addEventListener('mouseup', onCursorMove);
-    editor.addEventListener('blur', captureEditorSelection);
+    editor.addEventListener('blur', () => { captureEditorSelection(); closeAutocomplete(); });
 
     editor.addEventListener('scroll', () => {
       if (lineNumbers) lineNumbers.scrollTop = editor.scrollTop;
@@ -2524,14 +2759,45 @@ def catch_target():
         codeHighlight.scrollTop = editor.scrollTop;
         codeHighlight.scrollLeft = editor.scrollLeft;
       }
+      closeAutocomplete();
     });
 
     editor.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
+        closeAutocomplete();
         const runBtn = document.getElementById('btn-run');
         if (runBtn) runBtn.click();
         return;
+      }
+      if (e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.key === ' ')) {
+        e.preventDefault();
+        updateAutocomplete(true);
+        return;
+      }
+      if (acState.open) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          acState.activeIdx = (acState.activeIdx + 1) % acState.items.length;
+          renderAutocompletePopup();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          acState.activeIdx = (acState.activeIdx - 1 + acState.items.length) % acState.items.length;
+          renderAutocompletePopup();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          acceptAcSelection();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeAutocomplete();
+          return;
+        }
       }
       if (e.key === 'Tab') {
         e.preventDefault();

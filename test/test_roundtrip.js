@@ -3173,7 +3173,222 @@ def h_gdx():
     }
   }
 
-  console.log('ALL 21 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 22. Testing v1.10.0 Wave C: Asset Manager, Autocomplete & Wave E Audit Regressions ---');
+  {
+    const Sb3Bridge = require('../js/sb3Bridge.js');
+    const Autocomplete = require('../js/autocomplete.js');
+    const I18n = require('../js/i18n.js');
+
+    // 22.1 Wave E audit regressions (V1-V3)
+    // V1: Concurrent BLE connects must not cancel each other; disconnect during pending requestDevice skips gatt.connect
+    {
+      const prevNav = global.navigator;
+      let gattConnects = 0;
+      let gattDisconnects = 0;
+      let resolvePendingDevice;
+      try {
+        Object.defineProperty(global, 'navigator', {
+          value: {
+            bluetooth: {
+              requestDevice: async (opts) => {
+                const svc = opts && opts.filters && opts.filters[0] && opts.filters[0].services && opts.filters[0].services[0];
+                if (svc === StagePreview.HARDWARE_BLE_PROFILES.boost.serviceUuid) {
+                  return new Promise((res) => {
+                    resolvePendingDevice = () =>
+                      res({
+                        gatt: {
+                          connected: true,
+                          connect: async () => { gattConnects++; return {}; },
+                          disconnect: () => { gattDisconnects++; }
+                        }
+                      });
+                  });
+                }
+                return {
+                  gatt: {
+                    connected: true,
+                    connect: async () => { gattConnects++; return {}; },
+                    disconnect: () => { gattDisconnects++; }
+                  }
+                };
+              }
+            }
+          },
+          configurable: true,
+          writable: true
+        });
+        const simBle = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+        const [c1, c2] = await Promise.all([simBle.connectHardware('wedo2'), simBle.connectHardware('microbit')]);
+        assert(c1 && c1.connected && c2 && c2.connected, 'Concurrent connectHardware calls must both succeed');
+        assert.strictEqual(gattDisconnects, 0, 'Concurrent connectHardware must not disconnect sibling device');
+        const pendingBoost = simBle.connectHardware('boost');
+        simBle.reset();
+        const beforeResolveConnects = gattConnects;
+        resolvePendingDevice();
+        const c3 = await pendingBoost;
+        assert.strictEqual(c3, null, 'Pending requestDevice aborted by reset() must return null');
+        assert.strictEqual(gattConnects, beforeResolveConnects, 'Aborted requestDevice must not call gatt.connect()');
+      } finally {
+        Object.defineProperty(global, 'navigator', { value: prevNav, configurable: true, writable: true });
+      }
+    }
+
+    // V2: microbit_display rejects non-0/1 non-whitespace characters, allows 5x5 whitespace formatting
+    {
+      const { projectJson } = createDefaultProject();
+      assert.throws(
+        () => compileToScratch('@when_flag_clicked\ndef m():\n    microbit_display("abc0101011111111110111000100")\n', projectJson.targets[1], projectJson.targets[0], projectJson),
+        CompileError,
+        'microbit_display must reject non-0/1 letters'
+      );
+      const okRes = compileToScratch('@when_flag_clicked\ndef m():\n    microbit_display("01010 11111 11111 01110 00100")\n', projectJson.targets[1], projectJson.targets[0], projectJson);
+      const matrixShadow = Object.values(okRes.blocks).find((b) => b.opcode === 'matrix');
+      assert.strictEqual(matrixShadow.fields.MATRIX[0], '0101011111111110111000100', 'Whitespace-formatted 5x5 matrix must compile cleanly');
+    }
+
+    // V3: EV3 dynamic numeric port ID ('0'..'3') normalization in StagePreview
+    {
+      const simEv3 = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simEv3.runAst(parse(tokenize('@when_flag_clicked\ndef m():\n    p = "0"\n    ev3_set_motor_power(p, 75)\n')));
+      assert.strictEqual(simEv3.hardwareState.ev3.motors.A.power, 75, 'EV3 numeric port "0" must normalize to motor A');
+    }
+
+    // 22.2 Asset Manager helpers (delete/reorder/shared-md5ext GC/round-trip)
+    {
+      const { projectJson, assetsMap } = createDefaultProject();
+      const stage = projectJson.targets[0];
+      const sprite = projectJson.targets[1];
+
+      // Reorder costumes with currentCostume tracking
+      sprite.currentCostume = 0; // costume1
+      const c1Name = sprite.costumes[0].name;
+      const c2Name = sprite.costumes[1].name;
+      Sb3Bridge.reorderCostumeAsset(projectJson, 1, 0, 1);
+      assert.strictEqual(sprite.costumes[0].name, c2Name);
+      assert.strictEqual(sprite.costumes[1].name, c1Name);
+      assert.strictEqual(sprite.currentCostume, 1, 'currentCostume must follow moved active costume');
+
+      // Delete costume 0 -> currentCostume shifts down to 0 and unreferenced md5ext is removed
+      const removedMd5 = sprite.costumes[0].md5ext;
+      const removedCostume = Sb3Bridge.deleteCostumeAsset(projectJson, assetsMap, 1, 0);
+      assert.strictEqual(removedCostume.name, c2Name);
+      assert.strictEqual(sprite.costumes.length, 1);
+      assert.strictEqual(sprite.currentCostume, 0, 'currentCostume must shift down when deleting earlier costume');
+      assert.strictEqual(assetsMap.has(removedMd5), false, 'Unreferenced costume md5ext must be removed from assetsMap');
+
+      // Cannot delete last costume of sprite
+      assert.throws(
+        () => Sb3Bridge.deleteCostumeAsset(projectJson, assetsMap, 1, 0),
+        /останній образ|last costume/i,
+        'Deleting last sprite costume must throw'
+      );
+
+      // Cannot delete last backdrop of Stage
+      Sb3Bridge.deleteCostumeAsset(projectJson, assetsMap, 0, 2);
+      Sb3Bridge.deleteCostumeAsset(projectJson, assetsMap, 0, 1);
+      assert.strictEqual(stage.costumes.length, 1);
+      assert.throws(
+        () => Sb3Bridge.deleteCostumeAsset(projectJson, assetsMap, 0, 0),
+        /останнє тло|last backdrop/i,
+        'Deleting last Stage backdrop must throw'
+      );
+
+      // Shared md5ext GC safety: Stage and Sprite1 both reference 'pop'
+      const sharedPopMd5 = stage.sounds[0].md5ext;
+      assert.strictEqual(sprite.sounds[0].md5ext, sharedPopMd5, 'Default Stage and Sprite1 share pop sound md5ext');
+      // Reorder Sprite1 sounds first
+      Sb3Bridge.reorderSoundAsset(projectJson, 1, 0, 1);
+      assert.strictEqual(sprite.sounds[0].name, 'laser');
+      assert.strictEqual(sprite.sounds[1].name, 'pop');
+      // Delete 'pop' from Sprite1 -> Stage still uses it, so assetsMap MUST keep it
+      Sb3Bridge.deleteSoundAsset(projectJson, assetsMap, 1, 1);
+      assert.strictEqual(assetsMap.has(sharedPopMd5), true, 'Shared md5ext must stay in assetsMap while another target references it');
+      // Delete 'pop' from Stage -> now unreferenced, so assetsMap MUST remove it
+      Sb3Bridge.deleteSoundAsset(projectJson, assetsMap, 0, 0);
+      assert.strictEqual(assetsMap.has(sharedPopMd5), false, 'Unreferenced sound md5ext must be garbage-collected');
+
+      // StagePreview.syncProjectAssets syncs actor costumes/currentCostume/sounds
+      const simAssets = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      simAssets.syncProjectAssets(projectJson, assetsMap);
+      assert.strictEqual(simAssets.sprite.costumes.length, 1);
+      assert.strictEqual(simAssets.sprite.currentCostume, 0);
+      assert.strictEqual(simAssets.sprite.sounds.length, 1);
+
+      // Binary .sb3 round-trip after asset mutations
+      const buf = await Sb3Bridge.saveSb3(projectJson, assetsMap, 'uint8array');
+      const loaded = await Sb3Bridge.loadSb3(buf);
+      assert.strictEqual(loaded.projectJson.targets[1].costumes.length, 1);
+      assert.strictEqual(loaded.projectJson.targets[1].sounds[0].name, 'laser');
+      assert.strictEqual(loaded.assetsMap.has(sharedPopMd5), false);
+    }
+
+    // 22.3 Offline Code Autocomplete engine
+    {
+      const sampleCode = [
+        'def jump(height, boost):',
+        '    self.vy = height',
+        '    score = 0',
+        '    list_add("items", "coin")',
+        '    bag[1] = "gem"',
+        '',
+        '@when_flag_clicked',
+        'def start():',
+        '    mo'
+      ].join('\n');
+
+      const syms = Autocomplete.extractUserSymbols(sampleCode);
+      assert(syms.globalVars.includes('score'), 'Must extract global variable score');
+      assert(syms.localVars.includes('self.vy'), 'Must extract local variable self.vy');
+      assert(syms.lists.includes('items') && syms.lists.includes('bag'), 'Must extract lists');
+      assert(syms.procs.some((p) => p.name === 'jump' && p.params.length === 2), 'Must extract def procedure');
+      assert(!syms.procs.some((p) => p.name === 'start'), 'Must NOT treat @when_* handler def as callable procedure');
+
+      // Must never throw on empty or malformed code
+      assert.doesNotThrow(() => Autocomplete.extractUserSymbols(''));
+      assert.doesNotThrow(() => Autocomplete.extractUserSymbols('def (:\n    "unclosed\n    self.'));
+
+      // Context detection: triggers on >=2 chars, @, self., and skips strings/comments
+      const ctxMove = Autocomplete.getCompletionContext(sampleCode, sampleCode.length, false);
+      assert(ctxMove && ctxMove.prefix === 'mo', 'Must extract "mo" prefix');
+      assert.strictEqual(Autocomplete.getCompletionContext('    "mo', 7, false), null, 'Must not trigger inside string');
+      assert.strictEqual(Autocomplete.getCompletionContext('    # mo', 8, false), null, 'Must not trigger inside comment');
+      const ctxDec = Autocomplete.getCompletionContext('@', 1, false);
+      assert(ctxDec && ctxDec.isDecorator, 'Must trigger on @');
+      const ctxSelf = Autocomplete.getCompletionContext('    self.', 9, false);
+      assert(ctxSelf && ctxSelf.isSelf, 'Must trigger on self.');
+
+      // Filtering & ranking + 5-locale docs
+      for (const lang of ['uk', 'en', 'pl', 'ru', 'ko']) {
+        const cat = Autocomplete.buildCatalog({ source: sampleCode, lang });
+        const moveMatches = Autocomplete.filterSuggestions(cat, ctxMove, 10);
+        assert(moveMatches.length > 0 && moveMatches[0].searchName === 'move', `Exact prefix "move" must rank first (${lang})`);
+        assert(moveMatches[0].doc && moveMatches[0].doc.length > 0, `Built-in suggestion must carry localized doc (${lang})`);
+
+        const decMatches = Autocomplete.filterSuggestions(cat, Autocomplete.getCompletionContext('@when_m', 7, false), 10);
+        assert(decMatches.length > 0 && decMatches.every((m) => m.searchName.startsWith('@')), 'Decorator context must only return @ decorators');
+
+        const selfMatches = Autocomplete.filterSuggestions(cat, ctxSelf, 10);
+        assert(selfMatches.some((m) => m.label === 'self.vy'), 'self. context must surface local self.vy');
+
+        const procMatches = Autocomplete.filterSuggestions(cat, Autocomplete.getCompletionContext('    ju', 6, false), 10);
+        assert(procMatches.some((m) => m.label === 'jump(height, boost)'), 'Must surface user-defined def procedure');
+      }
+
+      // Insert plan caret placement
+      const movePlan = Autocomplete.computeInsertPlan({ insertText: 'move()' }, { start: 4, end: 6 });
+      assert.strictEqual(movePlan.caretPos, 9, 'Parameterized call must place caret inside ()');
+      const nextPlan = Autocomplete.computeInsertPlan({ insertText: 'next_costume()' }, { start: 4, end: 8 });
+      assert.strictEqual(nextPlan.caretPos, 18, 'Zero-arg call must place caret after ()');
+    }
+
+    // 22.4 5-locale HTML includes autocomplete.js?v=1.10.0
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      assert(html.includes('autocomplete.js?v=1.10.0'), `${rel} must load autocomplete.js?v=1.10.0`);
+    }
+  }
+
+  console.log('ALL 22 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

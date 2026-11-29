@@ -5,6 +5,24 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.10.0] - 2026-11-29
+
+### Added
+- **Wave C — Asset Manager (`js/sb3Bridge.js`, `js/app.js`, `js/preview.js`, `js/messages.js`, `js/i18n.js`, `style.css`)**:
+  - Added pure, unit-tested asset helpers in `js/sb3Bridge.js`: `deleteCostumeAsset`, `reorderCostumeAsset`, `deleteSoundAsset`, and `reorderSoundAsset` with last-costume/last-backdrop protection, `currentCostume` tracking/clamping, and shared-`md5ext` reference-counted garbage collection so assets shared across sprites/Stage are never broken.
+  - Added per-asset Up (`↑`), Down (`↓`), Delete (`×`), and Sound Preview (`▶`/`■` via Web Audio `StagePreview.playProjectSound` respecting mute) controls in `#view-assets` for sprites and Stage, syncing `StagePreview.syncProjectAssets()` and IndexedDB autosave immediately.
+- **Wave C — Offline Code Autocomplete / IntelliSense (`js/autocomplete.js`, `js/app.js`, `style.css`, 5 HTML files)**:
+  - Added zero-dependency `js/autocomplete.js` indexing all built-in DSL commands, reporters, booleans, `@when_*` / `@warp` decorators (with 5-locale descriptions from `PALETTE_TIPS`), Python DSL keywords, and current-sprite symbols (global variables, `self.*` local variables, lists, and `def` procedures).
+  - Integrated `#code-autocomplete` (`translate="no" class="notranslate"`) into `#code-editor` with auto-trigger (`>= 2` chars, `@`, `self.`), `Ctrl+Space` manual trigger, caret-relative positioning clamped inside `.code-stage`, keyboard (`ArrowUp`/`ArrowDown`/`Enter`/`Tab`/`Escape`) & mouse (`mousedown` without blur) selection, and Undo-safe insertion via `replaceEditorRange` with smart caret placement inside `()`.
+- **Tests & 4-Way Version Sync (`test/test_roundtrip.js`, `package.json`, `js/sb3Bridge.js`, `js/app.js`, 5 HTML files)**:
+  - Added **Suite 22** covering Wave E audit regressions (V1–V3), `Sb3Bridge` asset delete/reorder/shared-`md5ext` GC/round-trip, `StagePreview.syncProjectAssets`, and 5-locale `PyScratchAutocomplete` unit tests; synced all 4 version points + `?v=1.10.0` across all 5 HTML files and updated `#roadmap`.
+
+### Fixed
+- **Wave E (`v1.9.0`) Audit Fixes (`js/preview.js`, `js/compiler.js`)**:
+  - Fixed BLE GATT `connectHardware()` shared `_bleEpoch` race so concurrent hardware connections do not cancel each other and `_disconnectAllHardware()` during a pending `requestDevice()` aborts before calling `gatt.connect()` (V1).
+  - Tightened `microbit_display` 25-bit matrix validation in `js/compiler.js` to reject invalid non-`0`/`1`/whitespace characters instead of stripping them silently (V2).
+  - Added EV3 dynamic numeric port ID (`'0'..'3'`) normalization in `StagePreview` (V3).
+
 ## [1.9.0] - 2026-11-29
 
 ### Added

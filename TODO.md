@@ -227,7 +227,7 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
   - File picker (`#upload-sound-input`) + `handleSoundUpload` (`js/app.js`) + `Sb3Bridge.addSoundAsset` (`js/sb3Bridge.js`).
 - [x] **Rename / delete sprites with confirmation (`v1.3.0`)**:
   - UI controls (`#btn-rename-sprite`, `#btn-delete-sprite` with `confirm()` guard in `js/app.js`) + `Sb3Bridge.renameSprite` and `Sb3Bridge.deleteSprite` (`js/sb3Bridge.js`).
-- [ ] **Delete, preview, or reorder individual costumes, backdrops, and sounds** in `#view-assets`.
+- [x] **Delete, preview, or reorder individual costumes, backdrops, and sounds** in `#view-assets` (`v1.10.0` — `deleteCostumeAsset`, `reorderCostumeAsset`, `deleteSoundAsset`, `reorderSoundAsset` in `js/sb3Bridge.js` + per-asset controls and Web Audio preview in `js/app.js`).
 - [x] **Edit sprite properties directly under Stage & in Assets tab (`v1.3.0`)**:
   - Directly editable `X`, `Y`, `Size`, `Direction` inputs under Stage (`#tele-x/y/size/dir`) plus full sprite properties in `#view-assets`.
 - [x] **Fullscreen stage mode & live on-stage variable/list/slider monitors (`v1.3.0`)**:
@@ -237,9 +237,9 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 
 ## 12. Remaining Open Parity & UX Items
 
-- **Wave C (`v1.10.0`) — IDE UX & Asset Manager**:
-  - Per-asset delete, sound preview, and reorder controls in `#view-assets`.
-  - Code autocomplete / IntelliSense in the editor.
+- [x] **Wave C (`v1.10.0`) — IDE UX & Asset Manager**:
+  - [x] Per-asset delete, sound preview, and reorder controls in `#view-assets`.
+  - [x] Offline code autocomplete / IntelliSense (`js/autocomplete.js`) in `#code-editor`.
 
 ---
 

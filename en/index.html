@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.9.0" />
+  <link rel="stylesheet" href="../style.css?v=1.10.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch needs JavaScript. Please enable it in your browser settings and reload the page.</div></noscript>
@@ -653,6 +653,7 @@
       <h2 id="roadmap">Update history &amp; roadmap</h2>
       <h3>Already shipped</h3>
       <ul>
+        <li><strong>v1.10.0</strong> — full <strong>Asset Manager</strong> (delete, audio preview, and reorder costumes, backdrops, and sounds with safe shared-asset cleanup) plus offline <strong>Code Autocomplete / IntelliSense</strong> (commands, <code>@when_*</code> decorators, 5-locale tips, variables, lists, and custom <code>def</code> blocks).</li>
         <li><strong>v1.9.0</strong> — all 5 official Scratch 3.0 hardware extensions (53 blocks): <strong>LEGO WeDo 2.0</strong>, <strong>micro:bit</strong>, <strong>LEGO MINDSTORMS EV3</strong>, <strong>LEGO BOOST</strong>, and <strong>Go Direct Force &amp; Acceleration</strong> with 4-layer parity, lazy Web Bluetooth bridge, and safe offline defaults.</li>
         <li><strong>v1.8.0</strong> — full <strong>Video Sensing</strong> (live webcam, optical motion &amp; direction sensing, video layer transparency, <code>@when_video_motion_greater_than</code>) and <strong>Makey Makey</strong> (<code>@when_makey_key_pressed</code>, <code>@when_makey_sequence_pressed</code>) extension support.</li>
         <li><strong>v1.7.0</strong> — pixel-accurate costume hit-testing (<code>touching()</code> &amp; stage clicks), rotated/pivot-offset bounds for <code>if_on_edge_bounce()</code>, Canvas 2D <code>fisheye</code> and <code>whirl</code> pixel warping, and live Web Audio microphone input for <code>loudness()</code> and <code>@when_greater_than(&quot;loudness&quot;, ...)</code>.</li>
@@ -661,7 +662,7 @@
       </ul>
       <h3>Planned next</h3>
       <ul>
-        <li><strong>v1.10 (IDE &amp; Assets)</strong> — costume/sound delete, audio preview &amp; reorder in the asset manager, plus code editor autocomplete.</li>
+        <li><strong>Next</strong> — interactive Scratch-to-Python lessons &amp; landing page on <code>sivochka.com</code> plus UX polish.</li>
       </ul>
       <h2>Privacy: your project stays in the browser</h2>
       <p>pyScratch runs entirely in your browser. The .sb3 file is unpacked and packed on your device, nothing is uploaded to a server, and there is no account or sign-up. The page only counts anonymous visits without cookies. The “Share” button puts your code into the link itself, so anyone who gets the link can see that code.</p>
@@ -693,17 +694,18 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-en.js?v=1.9.0"></script>
+  <script defer src="../js/default-lang-en.js?v=1.10.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.9.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.9.0"></script>
-  <script defer src="../js/compiler.js?v=1.9.0"></script>
-  <script defer src="../js/decompiler.js?v=1.9.0"></script>
-  <script defer src="../js/preview.js?v=1.9.0"></script>
-  <script defer src="../js/i18n.js?v=1.9.0"></script>
-  <script defer src="../js/inspector.js?v=1.9.0"></script>
-  <script defer src="../js/layout.js?v=1.9.0"></script>
-  <script defer src="../js/app.js?v=1.9.0"></script>
+  <script defer src="../js/messages.js?v=1.10.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.10.0"></script>
+  <script defer src="../js/compiler.js?v=1.10.0"></script>
+  <script defer src="../js/decompiler.js?v=1.10.0"></script>
+  <script defer src="../js/preview.js?v=1.10.0"></script>
+  <script defer src="../js/i18n.js?v=1.10.0"></script>
+  <script defer src="../js/inspector.js?v=1.10.0"></script>
+  <script defer src="../js/layout.js?v=1.10.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.10.0"></script>
+  <script defer src="../js/app.js?v=1.10.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>
