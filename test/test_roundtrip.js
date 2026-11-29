@@ -415,7 +415,10 @@ def on_timer_gt():
   assert(pDec1.includes('self.hp = 100'), 'Should decompile sprite-local assignment self.hp');
   assert(pDec1.includes('self.hp += -25'), 'Should decompile sprite-local mutation self.hp');
   assert(pDec1.includes('local_list_add("local_bag", "map")'), 'Should decompile local_list_add');
-  assert(pDec1.includes('local_list_item("local_bag", 1)'), 'Should decompile local_list_item');
+  assert(pDec1.includes('self.local_bag[1]'), 'Should decompile local_list_item as Pythonic self.local_bag[1]');
+  assert(pDec1.includes('self.local_bag[2] = "golden_map"'), 'Should decompile local_list_replace as Pythonic self.local_bag[2] = ...');
+  assert(pDec1.includes('len(self.local_bag)'), 'Should decompile local_list_length as len(self.local_bag)');
+  assert(pDec1.includes('("gem" in self.local_bag)'), 'Should decompile local_list_contains as ("gem" in self.local_bag)');
   assert(pDec1.includes('local_list_index_of("local_bag", "golden_map")'), 'Should decompile local_list_index_of');
   assert(pDec1.includes('local_list_clear("local_bag_tmp")'), 'Should decompile local_list_clear');
   assert(pDec1.includes('local_list("ui_local")'), 'Should emit local_list declaration for UI-only local list');
@@ -1098,9 +1101,11 @@ def cancel_other():
       const flagHat = Object.values(c.sprite.blocks).find((b) => b.opcode === 'event_whenflagclicked');
       assert(flagHat && flagHat.next && c.sprite.blocks[flagHat.next].opcode === 'motion_movesteps', 'compiled script intact next to raw');
       const commentTexts = Object.values(c.sprite.comments).map((cm) => cm.text).sort();
-      assert.deepStrictEqual(commentTexts, ['kept', 'workspace'], 'comments of regenerated blocks are dropped, raw/workspace comments kept');
+      assert.deepStrictEqual(commentTexts, ['gone', 'kept', 'workspace'], 'block comments round-trip via #, raw/workspace comments kept');
       const keptCm = Object.values(c.sprite.comments).find((cm) => cm.text === 'kept');
       assert(c.sprite.blocks[keptCm.blockId], 'kept comment points at an existing block');
+      const rtCm = Object.values(c.sprite.comments).find((cm) => cm.text === 'gone');
+      assert(rtCm && c.sprite.blocks[rtCm.blockId] && c.sprite.blocks[rtCm.blockId].opcode === 'motion_movesteps', 'round-tripped block comment points at regenerated move(10)');
     }
 
     // 0.1b Raw custom block definitions stay callable from DSL code
@@ -2049,7 +2054,201 @@ def main():
     }
   }
 
-  console.log('ALL 17 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 18. Testing v1.6.0 Wave A: Pythonic Lists/Strings (1-based) & Block Comment Round-Trip ---');
+  {
+    const mk = () => {
+      const proj = createDefaultProject();
+      return { json: proj.projectJson, stage: proj.projectJson.targets[0], sprite: proj.projectJson.targets[1] };
+    };
+    const byOp = (t, op) => Object.values(t.blocks).filter((b) => b.opcode === op);
+
+    // 18.1 Pythonic 1-based list[i], list[i] = val, compound +=, len(list), in / not in (global + self. local)
+    {
+      const c = mk();
+      const src = `
+@warp
+def bump_list():
+    bag[1] += 10
+
+@when_flag_clicked
+def main():
+    list_add("bag", 5)
+    list_add("bag", "silver")
+    bag[2] = "gold"
+    bump_list()
+    first = bag[1]
+    second = bag[2]
+    n = len(bag)
+    has_gold = "gold" in bag
+    no_iron = "iron" not in bag
+    local_list("inv")
+    local_list_add("inv", "key")
+    self.inv[1] = "master_key"
+    loc_first = self.inv[1]
+    loc_n = len(self.inv)
+    loc_has = "master_key" in self.inv
+    loc_miss = "torch" not in self.inv
+`;
+      const compiled = compileToScratch(src, c.sprite, c.stage, c.json);
+      assert(byOp(c.sprite, 'data_itemoflist').length >= 3, 'bag[i] and self.inv[1] must compile to data_itemoflist');
+      assert(byOp(c.sprite, 'data_replaceitemoflist').length === 3, 'bag[2]=..., bag[1]+=10, self.inv[1]=... must compile to data_replaceitemoflist');
+      assert(byOp(c.sprite, 'data_lengthoflist').length === 2, 'len(bag) and len(self.inv) must compile to data_lengthoflist');
+      assert(byOp(c.sprite, 'data_listcontainsitem').length === 4, 'in / not in on lists must compile to data_listcontainsitem');
+      assert(Object.values(c.sprite.lists).some((l) => l[0] === 'inv'), 'self.inv must be registered on sprite.lists');
+
+      const dec1 = decompileTarget(c.sprite, c.stage);
+      assert(dec1.includes('bag[2] = "gold"'), `Expected bag[2] = "gold", got:\n${dec1}`);
+      assert(dec1.includes('first = bag[1]'), 'Expected first = bag[1]');
+      assert(dec1.includes('n = len(bag)'), 'Expected n = len(bag)');
+      assert(dec1.includes('has_gold = ("gold" in bag)'), 'Expected ("gold" in bag)');
+      assert(dec1.includes('no_iron = ("iron" not in bag)'), 'Expected ("iron" not in bag)');
+      assert(dec1.includes('self.inv[1] = "master_key"'), 'Expected self.inv[1] = "master_key"');
+      assert(dec1.includes('loc_n = len(self.inv)'), 'Expected len(self.inv)');
+      assert(dec1.includes('loc_miss = ("torch" not in self.inv)'), 'Expected ("torch" not in self.inv)');
+
+      // Idempotent round-trip into a brand-new empty project
+      const c2 = mk();
+      compileToScratch(dec1, c2.sprite, c2.stage, c2.json);
+      const dec2 = decompileTarget(c2.sprite, c2.stage);
+      assert.strictEqual(dec2, dec1, 'Wave A Pythonic list DSL must be 100% idempotent on fresh project round-trip');
+
+      // Runtime execution (including @warp sync fast-path)
+      const simW = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simW.runProject(new Map([[1, compiled.ast]]), c.json, createDefaultProject().assetsMap);
+      assert.strictEqual(simW.vars.first, 15, 'bag[1] += 10 inside @warp must update 5 -> 15');
+      assert.strictEqual(simW.vars.second, 'gold', 'bag[2] must be "gold"');
+      assert.strictEqual(simW.vars.n, 2, 'len(bag) must be 2');
+      assert.strictEqual(simW.vars.has_gold, true, '"gold" in bag must be true');
+      assert.strictEqual(simW.vars.no_iron, true, '"iron" not in bag must be true');
+      assert.strictEqual(simW.vars.loc_first, 'master_key', 'self.inv[1] must be "master_key"');
+      assert.strictEqual(simW.vars.loc_n, 1, 'len(self.inv) must be 1');
+      assert.strictEqual(simW.vars.loc_has, true, '"master_key" in self.inv must be true');
+      assert.strictEqual(simW.vars.loc_miss, true, '"torch" not in self.inv must be true');
+      simW.reset();
+    }
+
+    // 18.2 String in / not in, empty-list H3 regression, and safe fallback for spaced/colliding/solo lists
+    {
+      const c = mk();
+      const src = `
+@when_flag_clicked
+def main():
+    word = "Hello Scratch"
+    s1 = "scratch" in word
+    s2 = "python" not in word
+    s3 = "cat" in "catch"
+    l_str = len(word)
+    z_in = "0" in empty_bag
+    z_len = len(empty_bag)
+    list_add("empty_bag", "later")
+`;
+      const compiled = compileToScratch(src, c.sprite, c.stage, c.json);
+      assert.strictEqual(byOp(c.sprite, 'operator_contains').length, 3, 'string in / not in must compile to operator_contains');
+      assert.strictEqual(byOp(c.sprite, 'operator_length').length, 1, 'len(word) must compile to operator_length');
+      assert.strictEqual(byOp(c.sprite, 'data_lengthoflist').length, 1, 'len(empty_bag) must compile to data_lengthoflist');
+      const dec1 = decompileTarget(c.sprite, c.stage);
+      assert(dec1.includes('("scratch" in word)') && dec1.includes('("python" not in word)'), `String in/not in decompile:\n${dec1}`);
+      const c2 = mk();
+      compileToScratch(dec1, c2.sprite, c2.stage, c2.json);
+      assert.strictEqual(decompileTarget(c2.sprite, c2.stage), dec1, 'String in/not in round-trip must be idempotent');
+
+      const simS = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+      await simS.runAst(compiled.ast);
+      assert.strictEqual(simS.vars.s1, true, 'case-insensitive "scratch" in "Hello Scratch"');
+      assert.strictEqual(simS.vars.s2, true, '"python" not in "Hello Scratch"');
+      assert.strictEqual(simS.vars.s3, true, '"cat" in "catch"');
+      assert.strictEqual(simS.vars.l_str, 13, 'len("Hello Scratch") == 13');
+      assert.strictEqual(simS.vars.z_in, false, 'H3: "0" in empty_bag before first add must be false (not String(0).includes("0"))');
+      assert.strictEqual(simS.vars.z_len, 0, 'H3: len(empty_bag) before first add must be 0');
+      simS.reset();
+
+      // Fallback: list with spaces, list colliding with variable, and solo list_length-only list
+      const fb = mk();
+      const fbSrc = `
+@when_flag_clicked
+def main():
+    items = "abc"
+    list_add("my bag", 1)
+    list_replace("my bag", 1, 9)
+    a = list_item("my bag", 1)
+    list_add("items", "x")
+    b = list_length("items")
+    d = contains(items, "b")
+    e = list_length("solo")
+`;
+      compileToScratch(fbSrc, fb.sprite, fb.stage, fb.json);
+      const fbDec1 = decompileTarget(fb.sprite, fb.stage);
+      assert(fbDec1.includes('list_replace("my bag", 1, 9)'), 'Spaced list name must fall back to list_replace');
+      assert(fbDec1.includes('list_item("my bag", 1)'), 'Spaced list name must fall back to list_item');
+      assert(fbDec1.includes('list_length("items")'), 'Var-colliding list name must fall back to list_length');
+      assert(fbDec1.includes('contains(items, "b")'), 'Var-colliding string contains must fall back to contains()');
+      assert(fbDec1.includes('list_length("solo")'), 'Solo list_length list must fall back to list_length()');
+      const fb2 = mk();
+      compileToScratch(fbDec1, fb2.sprite, fb2.stage, fb2.json);
+      assert.strictEqual(decompileTarget(fb2.sprite, fb2.stage), fbDec1, 'Fallback list forms must be idempotent on fresh project');
+    }
+
+    // 18.3 Block comment round-trip (target.comments <-> Python #) + H1/H2 hardening
+    {
+      const c = mk();
+      c.sprite.comments = {
+        ws1: { blockId: null, x: 10, y: 10, width: 150, height: 100, minimized: false, text: 'floating note' }
+      };
+      const cmSrc = `# === СКРИПТ ГРАВЦЯ (Sprite1) ===
+# Entry point note
+@when_flag_clicked
+def main():
+    # === Phase 1 ===
+    # Step forward
+    move(10)  # inline note
+    # Loop comment
+    for i in range(3):
+        say(i)
+    # Check branch
+    if i == 3:
+        hide()
+    # Second branch
+    elif i == 2:
+        show()
+`;
+      compileToScratch(cmSrc, c.sprite, c.stage, c.json);
+      const allTexts = Object.values(c.sprite.comments).map((cm) => cm.text);
+      assert(!allTexts.some((t) => t.includes('СКРИПТ ГРАВЦЯ')), 'Line-1 decompiler header must NOT become a target.comment');
+      assert(allTexts.includes('floating note'), 'Workspace floating comment must survive');
+      assert(allTexts.includes('Entry point note'), 'Hat block comment must be stored');
+      assert(allTexts.includes('=== Phase 1 ===\nStep forward\ninline note'), 'H2: multi-line + inline + inner === comment must attach to move(10)');
+      assert(allTexts.includes('Loop comment'), 'for-loop comment must attach to control_repeat');
+      assert(allTexts.includes('Check branch') && allTexts.includes('Second branch'), 'if and elif comments must attach');
+      for (const [cid, cm] of Object.entries(c.sprite.comments)) {
+        if (cm.blockId !== null) {
+          assert(c.sprite.blocks[cm.blockId] && c.sprite.blocks[cm.blockId].comment === cid, `Block ${cm.blockId} must back-reference comment ${cid}`);
+        }
+      }
+
+      const cmDec1 = decompileTarget(c.sprite, c.stage);
+      assert(cmDec1.includes('# Entry point note\n@when_flag_clicked'), `Hat comment must decompile above @when_flag_clicked:\n${cmDec1}`);
+      assert(cmDec1.includes('# === Phase 1 ===\n    # Step forward\n    # inline note\n    move(10)'), 'Multi-line comment must decompile above move(10)');
+      assert(cmDec1.includes('# Loop comment\n    for i in range(3):'), 'Loop comment must decompile above for i in range(3):');
+      assert(cmDec1.includes('# Second branch\n    elif (i == 2):'), 'elif comment must decompile above elif');
+
+      // Second round-trip must be 100% identical
+      compileToScratch(cmDec1, c.sprite, c.stage, c.json);
+      const cmDec2 = decompileTarget(c.sprite, c.stage);
+      assert.strictEqual(cmDec2, cmDec1, 'Block comments must be 100% idempotent on second round-trip');
+
+      // Removing comments in Python removes them from target.comments while keeping workspace comments
+      compileToScratch('@when_flag_clicked\ndef main():\n    move(10)\n', c.sprite, c.stage, c.json);
+      assert.deepStrictEqual(Object.values(c.sprite.comments).map((cm) => cm.text), ['floating note'], 'Removed # comments must be dropped while workspace comment survives');
+
+      // H1: Prototype-safe var/list/proc names (toString, constructor) in compiler.js
+      const proto = mk();
+      compileToScratch('def constructor(x):\n    toString = x\n    list_add("valueOf", toString)\n\n@when_flag_clicked\ndef main():\n    constructor(42)\n', proto.sprite, proto.stage, proto.json);
+      assert(Object.values(proto.stage.variables).some((v) => v[0] === 'toString'), 'H1: variable named toString must compile cleanly');
+      assert(Object.values(proto.stage.lists).some((l) => l[0] === 'valueOf'), 'H1: list named valueOf must compile cleanly');
+    }
+  }
+
+  console.log('ALL 18 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

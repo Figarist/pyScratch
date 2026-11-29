@@ -606,7 +606,7 @@
         return parseIfChain(tok.line);
       }
 
-      // Assignment or Function Call (including self.var local variables)
+      // Assignment, Indexed List Assignment, or Function Call (including self.var / self.list[i])
       if (tok.type === 'IDENT') {
         const idTok = next();
         let targetName = idTok.value;
@@ -619,6 +619,29 @@
           const attrTok = expect('IDENT', undefined, tr('err_self_name', { line: tok.line }));
           targetName = attrTok.value;
           isLocal = true;
+        }
+        if (peek().type === 'PUNCT' && peek().value === '[') {
+          next();
+          const index = parseExpr();
+          expect('PUNCT', ']', tr('err_expected', { what: ']', line: tok.line }));
+          if (peek().type === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek().value)) {
+            const op = next().value;
+            const rhs = parseExpr();
+            expect('NEWLINE', undefined);
+            const localProp = isLocal ? { isLocal: true } : {};
+            const value =
+              op === '='
+                ? rhs
+                : {
+                    type: 'BinOp',
+                    op: op[0],
+                    left: { type: 'ListIndex', name: targetName, ...localProp, index, line: tok.line },
+                    right: rhs,
+                    line: tok.line
+                  };
+            return { type: 'ListAssign', name: targetName, ...localProp, index, value, line: tok.line };
+          }
+          throw new CompileError(tr('err_expected', { what: '=', line: tok.line }), peek().line, peek().col);
         }
         if (peek().type === 'OP' && ['=', '+=', '-=', '*=', '/='].includes(peek().value)) {
           const op = next().value;
@@ -718,9 +741,26 @@
 
     function parseCmp() {
       let left = parseAdd();
-      while (peek().type === 'OP' && ['==', '!=', '<', '>', '<=', '>='].includes(peek().value)) {
-        const op = next().value;
-        left = { type: 'BinOp', op, left, right: parseAdd(), line: left.line };
+      while (true) {
+        if (peek().type === 'OP' && ['==', '!=', '<', '>', '<=', '>='].includes(peek().value)) {
+          const op = next().value;
+          left = { type: 'BinOp', op, left, right: parseAdd(), line: left.line };
+        } else if (peek().type === 'KW' && peek().value === 'in') {
+          next();
+          left = { type: 'BinOp', op: 'in', left, right: parseAdd(), line: left.line };
+        } else if (
+          peek().type === 'KW' &&
+          peek().value === 'not' &&
+          tokens[idx + 1] &&
+          tokens[idx + 1].type === 'KW' &&
+          tokens[idx + 1].value === 'in'
+        ) {
+          next();
+          next();
+          left = { type: 'BinOp', op: 'not in', left, right: parseAdd(), line: left.line };
+        } else {
+          break;
+        }
       }
       return left;
     }
@@ -801,11 +841,23 @@
           }
           next();
           const attrTok = expect('IDENT', undefined, tr('err_self_name', { line: tok.line }));
+          if (peek().type === 'PUNCT' && peek().value === '[') {
+            next();
+            const index = parseExpr();
+            expect('PUNCT', ']', tr('err_expected', { what: ']', line: tok.line }));
+            return { type: 'ListIndex', name: attrTok.value, isLocal: true, index, line: tok.line };
+          }
           return { type: 'Var', name: attrTok.value, isLocal: true, line: tok.line };
         }
         if (peek().type === 'PUNCT' && peek().value === '(') {
           const args = parseArgList(tok.line);
           return { type: 'Call', name: tok.value, args, line: tok.line };
+        }
+        if (peek().type === 'PUNCT' && peek().value === '[') {
+          next();
+          const index = parseExpr();
+          expect('PUNCT', ']', tr('err_expected', { what: ']', line: tok.line }));
+          return { type: 'ListIndex', name: tok.value, index, line: tok.line };
         }
         return { type: 'Var', name: tok.value, line: tok.line };
       }
@@ -896,10 +948,65 @@
     return { blocks: rawBlocks, roots: rootIds, procedures };
   }
 
+  // Extracts full-line and inline # comments per 1-based line number for Scratch target.comments round-trip.
+  function extractLineComments(source) {
+    const lines = String(source || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    const meta = new Array(lines.length + 1);
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i];
+      const lineNum = i + 1;
+      let indent = 0;
+      let pos = 0;
+      while (pos < rawLine.length) {
+        if (rawLine[pos] === ' ') { indent++; pos++; }
+        else if (rawLine[pos] === '\t') { indent += 4; pos++; }
+        else break;
+      }
+      const trimmed = rawLine.slice(pos).trim();
+      if (trimmed === '') {
+        meta[lineNum] = { kind: 'blank', indent: 0, text: '', inlineText: null };
+        continue;
+      }
+      if (trimmed.startsWith('#')) {
+        const rawText = trimmed.slice(1);
+        const text = rawText.startsWith(' ') ? rawText.slice(1) : rawText;
+        const t = text.trim();
+        const isBoilerplate =
+          (lineNum === 1 && /^===\s.+\s===$/.test(t)) ||
+          (indent === 0 && /^\[[^\]]+\]/.test(t)) ||
+          /^\([^)]+:\s*[a-zA-Z0-9_]+\)$/.test(t);
+        meta[lineNum] = { kind: isBoilerplate ? 'boilerplate' : 'full', indent, text, inlineText: null };
+        continue;
+      }
+      let quote = null;
+      let inlineText = null;
+      for (let p = pos; p < rawLine.length; p++) {
+        const ch = rawLine[p];
+        if (quote) {
+          if (ch === '\\') { p++; continue; }
+          if (ch === quote) quote = null;
+        } else {
+          if (ch === '"' || ch === "'") { quote = ch; continue; }
+          if (ch === '#') {
+            const rawInline = rawLine.slice(p + 1);
+            inlineText = (rawInline.startsWith(' ') ? rawInline.slice(1) : rawInline).trimEnd();
+            break;
+          }
+        }
+      }
+      meta[lineNum] = { kind: 'code', indent, text: '', inlineText };
+    }
+    return meta;
+  }
+
   // --- 3. SCRATCH 3.0 CODE GENERATOR ---
   function compileToScratch(source, target, stageTarget, projectJson) {
     const tokens = tokenize(source);
     const ast = parse(tokens);
+    const lineComments = extractLineComments(source);
+    const consumedCommentLines = new Set();
+    const generatedComments = Object.create(null);
+    let commentCounter = 1;
 
     // Scripts of an imported .sb3 that the DSL cannot express are kept verbatim (see mergeRawScripts)
     const raw = collectRawScripts(target, stageTarget);
@@ -907,12 +1014,13 @@
     let idCounter = 1;
     const genId = () => 'b_' + idCounter++;
     const blocks = {};
-    const variables = {};
-    const localVariables = {};
-    const lists = {};
-    const localLists = {};
+    const variables = Object.create(null);
+    const localVariables = Object.create(null);
+    const lists = Object.create(null);
+    const localLists = Object.create(null);
     const declaredLocalLists = new Set();
-    const procedures = {}; // fnName -> { proccode, paramNames, paramIds, warp }
+    const knownGlobalLists = new Set();
+    const procedures = Object.create(null); // fnName -> { proccode, paramNames, paramIds, warp }
     let activeProcedureParams = null; // Set of param names when compiling inside a ProcDef
     let activeProcedureBoolParams = null; // subset of activeProcedureParams declared as `name: bool`
     let usesPen = false;
@@ -1350,7 +1458,62 @@
       return compileShadowedExpr(expr, parentId, [11, 'message1', defaultBId]);
     }
 
+    function isKnownListRef(expr) {
+      if (!expr || expr.type !== 'Var') return false;
+      if (!expr.isLocal && activeProcedureParams && activeProcedureParams.has(expr.name)) return false;
+      if (expr.isLocal) {
+        return (
+          declaredLocalLists.has(expr.name) ||
+          Object.values(target.lists || {}).some((l) => l && l[0] === expr.name)
+        );
+      }
+      return (
+        knownGlobalLists.has(expr.name) ||
+        declaredLocalLists.has(expr.name) ||
+        Object.values(target.lists || {}).some((l) => l && l[0] === expr.name) ||
+        Object.values(globalHost.lists || {}).some((l) => l && l[0] === expr.name)
+      );
+    }
+
+    function attachBlockComment(blockId, line) {
+      if (!blockId || !line || !blocks[blockId]) return;
+      const info = lineComments[line];
+      if (!info) return;
+      const indent = info.indent;
+      const commentLines = [];
+      const usedLines = [];
+      for (let l = line - 1; l >= 1; l--) {
+        const m = lineComments[l];
+        if (!m || m.kind !== 'full' || m.indent !== indent || consumedCommentLines.has(l)) break;
+        commentLines.unshift(m.text);
+        usedLines.push(l);
+      }
+      if (info.inlineText !== null && info.inlineText !== '' && !consumedCommentLines.has(line)) {
+        commentLines.push(info.inlineText);
+        usedLines.push(line);
+      }
+      if (commentLines.length === 0) return;
+      for (const l of usedLines) consumedCommentLines.add(l);
+      const cid = 'cm_' + commentCounter++;
+      blocks[blockId].comment = cid;
+      generatedComments[cid] = {
+        blockId,
+        x: (blocks[blockId].x || 40) + 240,
+        y: blocks[blockId].y || 40,
+        width: 200,
+        height: 200,
+        minimized: false,
+        text: commentLines.join('\n')
+      };
+    }
+
     function compileReporter(expr, parentId) {
+      if (expr.type === 'ListIndex') {
+        const listId = ensureList(expr.name, !!expr.isLocal);
+        const id = createBlock('data_itemoflist', parentId, {}, { LIST: [expr.name, listId] }, { line: expr.line });
+        blocks[id].inputs = { INDEX: compileInput(expr.index, id, 7) };
+        return id;
+      }
       if (expr.type === 'UnaryOp' && expr.op === '-') {
         const id = createBlock('operator_subtract', parentId, {}, {}, { line: expr.line });
         blocks[id].inputs = {
@@ -1365,6 +1528,29 @@
         return id;
       }
       if (expr.type === 'BinOp') {
+        if (expr.op === 'in' || expr.op === 'not in') {
+          const isNeg = expr.op === 'not in';
+          const outerId = isNeg ? createBlock('operator_not', parentId, {}, {}, { line: expr.line }) : null;
+          const innerParent = outerId || parentId;
+          let innerId;
+          if (isKnownListRef(expr.right)) {
+            const listName = expr.right.name;
+            const listId = ensureList(listName, !!expr.right.isLocal);
+            innerId = createBlock('data_listcontainsitem', innerParent, {}, { LIST: [listName, listId] }, { line: expr.line });
+            blocks[innerId].inputs = { ITEM: compileInput(expr.left, innerId, 10) };
+          } else {
+            innerId = createBlock('operator_contains', innerParent, {}, {}, { line: expr.line });
+            blocks[innerId].inputs = {
+              STRING1: compileInput(expr.right, innerId, 10),
+              STRING2: compileInput(expr.left, innerId, 10)
+            };
+          }
+          if (outerId) {
+            blocks[outerId].inputs = { OPERAND: [2, innerId] };
+            return outerId;
+          }
+          return innerId;
+        }
         if (expr.op === '!=' || expr.op === '<=' || expr.op === '>=') {
           const innerOp =
             expr.op === '!=' ? 'operator_equals' : expr.op === '<=' ? 'operator_gt' : 'operator_lt';
@@ -1463,7 +1649,16 @@
             };
             return id;
           }
-          case 'len':
+          case 'len': {
+            if (isKnownListRef(a[0])) {
+              const listName = a[0].name;
+              const listId = ensureList(listName, !!a[0].isLocal);
+              return createBlock('data_lengthoflist', parentId, {}, { LIST: [listName, listId] }, { line: expr.line });
+            }
+            const id = createBlock('operator_length', parentId, {}, {}, { line: expr.line });
+            blocks[id].inputs = { STRING: compileInput(a[0], id, 10) };
+            return id;
+          }
           case 'length_of': {
             const id = createBlock('operator_length', parentId, {}, {}, { line: expr.line });
             blocks[id].inputs = { STRING: compileInput(a[0], id, 10) };
@@ -1670,16 +1865,28 @@
     function compileStmt(stmt, parentId) {
       if (stmt.type === 'Pass') return null;
 
+      if (stmt.type === 'ListAssign') {
+        const listId = ensureList(stmt.name, !!stmt.isLocal);
+        const id = createBlock('data_replaceitemoflist', parentId, {}, { LIST: [stmt.name, listId] }, { line: stmt.line });
+        blocks[id].inputs = {
+          INDEX: compileInput(stmt.index, id, 7),
+          ITEM: compileInput(stmt.value, id, 10)
+        };
+        attachBlockComment(id, stmt.line);
+        return id;
+      }
       if (stmt.type === 'Assign') {
         const varId = ensureVar(stmt.name, !!stmt.isLocal);
         const id = createBlock('data_setvariableto', parentId, {}, { VARIABLE: [getVarDisplayName(varId, stmt.name), varId] }, { line: stmt.line });
         blocks[id].inputs = { VALUE: compileInput(stmt.value, id, 10) };
+        attachBlockComment(id, stmt.line);
         return id;
       }
       if (stmt.type === 'ChangeVar') {
         const varId = ensureVar(stmt.name, !!stmt.isLocal);
         const id = createBlock('data_changevariableby', parentId, {}, { VARIABLE: [getVarDisplayName(varId, stmt.name), varId] }, { line: stmt.line });
         blocks[id].inputs = { VALUE: compileInput(stmt.value, id, 4) };
+        attachBlockComment(id, stmt.line);
         return id;
       }
       if (stmt.type === 'Repeat') {
@@ -1718,6 +1925,7 @@
         }
         const id = createBlock('control_repeat', initId || parentId, {}, {}, { line: stmt.line });
         blocks[id].inputs = { TIMES: compileInput(stmt.count, id, 4) };
+        attachBlockComment(id, stmt.line);
         const subFirst = compileStmtList(stmt.body, id);
         if (subFirst) blocks[id].inputs.SUBSTACK = [2, subFirst];
         if (needsCounter && !alreadyIncrements && subFirst) {
@@ -1742,6 +1950,7 @@
       }
       if (stmt.type === 'Forever') {
         const id = createBlock('control_forever', parentId, {}, {}, { line: stmt.line });
+        attachBlockComment(id, stmt.line);
         const subFirst = compileStmtList(stmt.body, id);
         if (subFirst) blocks[id].inputs = { SUBSTACK: [2, subFirst] };
         return id;
@@ -1749,6 +1958,7 @@
       if (stmt.type === 'RepeatUntil') {
         const id = createBlock('control_repeat_until', parentId, {}, {}, { line: stmt.line });
         blocks[id].inputs = { CONDITION: compileBoolInput(stmt.cond, id) };
+        attachBlockComment(id, stmt.line);
         const subFirst = compileStmtList(stmt.body, id);
         if (subFirst) blocks[id].inputs.SUBSTACK = [2, subFirst];
         return id;
@@ -1758,6 +1968,7 @@
         const opcode = hasElse ? 'control_if_else' : 'control_if';
         const id = createBlock(opcode, parentId, {}, {}, { line: stmt.line });
         blocks[id].inputs = { CONDITION: compileBoolInput(stmt.cond, id) };
+        attachBlockComment(id, stmt.line);
         const thenFirst = compileStmtList(stmt.thenBody, id);
         if (thenFirst) blocks[id].inputs.SUBSTACK = [2, thenFirst];
         if (hasElse) {
@@ -1767,7 +1978,9 @@
         return id;
       }
       if (stmt.type === 'Call') {
-        return compileCallStmt(stmt, parentId);
+        const id = compileCallStmt(stmt, parentId);
+        if (id) attachBlockComment(id, stmt.line);
+        return id;
       }
       throw new CompileError(tr('err_unsupported_stmt', { line: stmt.line }), stmt.line);
     }
@@ -2252,14 +2465,15 @@
         return;
       }
       if (typeof node !== 'object') return;
-      if (
-        node.type === 'Call' &&
-        (node.name === 'local_list' || node.name.startsWith('local_list_')) &&
-        node.args &&
-        node.args[0] &&
-        node.args[0].value
-      ) {
-        declaredLocalLists.add(String(node.args[0].value));
+      if (node.type === 'ListIndex' || node.type === 'ListAssign') {
+        if (node.isLocal) declaredLocalLists.add(String(node.name));
+        else knownGlobalLists.add(String(node.name));
+      } else if (node.type === 'Call' && node.args && node.args[0] && node.args[0].value) {
+        if (node.name === 'local_list' || node.name.startsWith('local_list_')) {
+          declaredLocalLists.add(String(node.args[0].value));
+        } else if (node.name.startsWith('list_') || node.name === 'show_list' || node.name === 'hide_list') {
+          knownGlobalLists.add(String(node.args[0].value));
+        }
       }
       Object.values(node).forEach((v) => {
         if (v && typeof v === 'object') scanLocalLists(v);
@@ -2308,6 +2522,7 @@
           {},
           { topLevel: true, x: 40, y: yOffset, line: node.line }
         );
+        attachBlockComment(defId, node.line);
         const protoInputs = {};
         const protoId = createBlock(
           'procedures_prototype',
@@ -2425,6 +2640,7 @@
         throw new CompileError(tr('err_unknown_decorator', { decorator: h.decorator, line: h.line }), h.line);
       }
 
+      attachBlockComment(hatId, h.line);
       const firstBodyId = compileStmtList(h.body, hatId);
       if (firstBodyId) {
         blocks[hatId].next = firstBodyId;
@@ -2483,10 +2699,9 @@
       return idMap;
     }
 
-    // Comments anchored to regenerated blocks would dangle (or, worse, attach to a different block that got the
-    // same generated id), so only workspace comments and comments of preserved raw scripts survive.
+    // Keep workspace comments and comments of preserved raw scripts, then attach Python # block comments.
+    const keptComments = {};
     if (target.comments && typeof target.comments === 'object') {
-      const keptComments = {};
       for (const [cid, c] of Object.entries(target.comments)) {
         if (!c || c.blockId === null || c.blockId === undefined) {
           keptComments[cid] = c;
@@ -2494,6 +2709,19 @@
           keptComments[cid] = { ...c, blockId: rawIdMap[c.blockId] };
         }
       }
+    }
+    for (const [cid, cm] of Object.entries(generatedComments)) {
+      let finalId = cid;
+      let n = 1;
+      while (Object.prototype.hasOwnProperty.call(keptComments, finalId)) {
+        finalId = `${cid}_${n++}`;
+      }
+      if (finalId !== cid && blocks[cm.blockId]) {
+        blocks[cm.blockId].comment = finalId;
+      }
+      keptComments[finalId] = cm;
+    }
+    if (Object.keys(keptComments).length > 0 || (target.comments && typeof target.comments === 'object')) {
       target.comments = keptComments;
     }
 

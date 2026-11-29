@@ -1181,11 +1181,32 @@
     _prepareActorAst(actor, ast) {
       actor.ast = ast || [];
       actor.procedures = Object.create(null);
+      actor._knownGlobalLists = new Set();
+      actor._knownLocalLists = new Set();
+      const scanLists = (node) => {
+        if (!node) return;
+        if (Array.isArray(node)) { node.forEach(scanLists); return; }
+        if (typeof node !== 'object') return;
+        if (node.type === 'ListIndex' || node.type === 'ListAssign') {
+          if (node.isLocal) actor._knownLocalLists.add(String(node.name));
+          else actor._knownGlobalLists.add(String(node.name));
+        } else if (node.type === 'Call' && node.args && node.args[0] && node.args[0].value) {
+          if (node.name === 'local_list' || node.name.startsWith('local_list_')) {
+            actor._knownLocalLists.add(String(node.args[0].value));
+          } else if (node.name.startsWith('list_') || node.name === 'show_list' || node.name === 'hide_list') {
+            actor._knownGlobalLists.add(String(node.args[0].value));
+          }
+        }
+        for (const v of Object.values(node)) {
+          if (v && typeof v === 'object') scanLists(v);
+        }
+      };
       for (const node of actor.ast) {
         if (node.type === 'ProcDef') {
           actor.procedures[node.fnName] = node;
         }
       }
+      scanLists(actor.ast);
     }
 
     _createScriptCtx(actor, myRunId) {
@@ -1494,7 +1515,7 @@
     _getListContainer(actor, listName, forceLocal = false, createIfMissing = false) {
       if (forceLocal) {
         if (actor && !actor.isStage) {
-          if (!actor.localLists) actor.localLists = {};
+          if (!actor.localLists) actor.localLists = Object.create(null);
           if (createIfMissing && !Array.isArray(actor.localLists[listName])) {
             actor.localLists[listName] = [];
           }
@@ -1760,6 +1781,35 @@
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     }
 
+    _resolveKnownListForExpr(exprNode, actor, localScope) {
+      if (!exprNode || exprNode.type !== 'Var') return null;
+      if (!exprNode.isLocal && localScope && Object.prototype.hasOwnProperty.call(localScope, exprNode.name)) {
+        return null;
+      }
+      if (exprNode.isLocal) {
+        if (actor && actor.isStage) {
+          if (this.lists && Object.prototype.hasOwnProperty.call(this.lists, exprNode.name)) return this.lists[exprNode.name];
+          if (actor._knownLocalLists && actor._knownLocalLists.has(exprNode.name)) return [];
+          return null;
+        }
+        if (actor && actor.localLists && Object.prototype.hasOwnProperty.call(actor.localLists, exprNode.name)) {
+          return actor.localLists[exprNode.name];
+        }
+        if (actor && actor._knownLocalLists && actor._knownLocalLists.has(exprNode.name)) return [];
+        return null;
+      }
+      if (actor && !actor.isStage && actor.localLists && Object.prototype.hasOwnProperty.call(actor.localLists, exprNode.name)) {
+        return actor.localLists[exprNode.name];
+      }
+      if (this.lists && Object.prototype.hasOwnProperty.call(this.lists, exprNode.name)) {
+        return this.lists[exprNode.name];
+      }
+      if (actor && ((actor._knownLocalLists && actor._knownLocalLists.has(exprNode.name)) || (actor._knownGlobalLists && actor._knownGlobalLists.has(exprNode.name)))) {
+        return [];
+      }
+      return null;
+    }
+
     evalExpr(expr, actor = this.sprite, localScope = {}) {
       if (!expr) return 0;
       switch (expr.type) {
@@ -1781,11 +1831,28 @@
             ? this.vars[acc.name]
             : 0;
         }
+        case 'ListIndex': {
+          const container = this._getListContainer(actor, expr.name, !!expr.isLocal, false);
+          return this._listItem(container[expr.name] || [], this.evalExpr(expr.index, actor, localScope));
+        }
         case 'UnaryOp':
           if (expr.op === '-') return -toScratchNumber(this.evalExpr(expr.expr, actor, localScope));
           if (expr.op === 'not') return !this._toBoolean(this.evalExpr(expr.expr, actor, localScope));
           return 0;
         case 'BinOp': {
+          if (expr.op === 'in' || expr.op === 'not in') {
+            const l = this.evalExpr(expr.left, actor, localScope);
+            const listArr = this._resolveKnownListForExpr(expr.right, actor, localScope);
+            let found;
+            if (listArr !== null) {
+              const item = String(l);
+              found = listArr.some((el) => String(el) === item || String(el).toLowerCase() === item.toLowerCase());
+            } else {
+              const r = this.evalExpr(expr.right, actor, localScope);
+              found = String(r).toLowerCase().includes(String(l).toLowerCase());
+            }
+            return expr.op === 'not in' ? !found : found;
+          }
           const l = this.evalExpr(expr.left, actor, localScope);
           const r = this.evalExpr(expr.right, actor, localScope);
           switch (expr.op) {
@@ -1888,6 +1955,8 @@
             }
             case 'length_of': return String(evalArg(0)).length;
             case 'len': {
+              const listArr = this._resolveKnownListForExpr(expr.args[0], actor, localScope);
+              if (listArr !== null) return listArr.length;
               const v = evalArg(0);
               return Array.isArray(v) ? v.length : String(v).length;
             }
@@ -2162,6 +2231,11 @@
         if (scriptCtx.isStopped()) return 'RETURN_SCRIPT';
         if (stmt.type === 'Pass') {
           continue;
+        } else if (stmt.type === 'ListAssign') {
+          const idxVal = this.evalExpr(stmt.index, actor, localScope);
+          const val = this.evalExpr(stmt.value, actor, localScope);
+          const container = this._getListContainer(actor, stmt.name, !!stmt.isLocal, false);
+          this._listReplace(container[stmt.name], idxVal, val);
         } else if (stmt.type === 'Assign') {
           const val = this.evalExpr(stmt.value, actor, localScope);
           const acc = this._resolveVarAccess(stmt.name, stmt.isLocal, actor, localScope, true);
@@ -2257,6 +2331,11 @@
 
         if (stmt.type === 'Pass') {
           continue;
+        } else if (stmt.type === 'ListAssign') {
+          const idxVal = this.evalExpr(stmt.index, actor, localScope);
+          const val = this.evalExpr(stmt.value, actor, localScope);
+          const container = this._getListContainer(actor, stmt.name, !!stmt.isLocal, false);
+          this._listReplace(container[stmt.name], idxVal, val);
         } else if (stmt.type === 'Assign') {
           const val = this.evalExpr(stmt.value, actor, localScope);
           const acc = this._resolveVarAccess(stmt.name, stmt.isLocal, actor, localScope, true);

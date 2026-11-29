@@ -106,6 +106,75 @@
     const globalVarMap = buildVarIdentMap(stageTarget && stageTarget.variables);
     const localVarMap = buildVarIdentMap(target && !target.isStage ? target.variables : null);
 
+    const VALID_IDENT_RE = /^[\p{L}_][\p{L}\p{N}\p{M}_]*$/u;
+    const varAndParamIdents = new Set([
+      ...globalVarMap.byId.values(),
+      ...localVarMap.byId.values()
+    ]);
+    for (const b of Object.values(blocks || {})) {
+      if (b && b.opcode === 'procedures_prototype' && b.mutation && b.mutation.argumentnames) {
+        try {
+          for (const p of JSON.parse(b.mutation.argumentnames)) {
+            varAndParamIdents.add(sanitizeIdent(p, 'arg'));
+          }
+        } catch (_) {}
+      }
+    }
+    const allListNames = new Set();
+    for (const entry of Object.values((stageTarget && stageTarget.lists) || {})) {
+      if (entry && entry[0]) allListNames.add(String(entry[0]));
+    }
+    for (const entry of Object.values((target && !target.isStage && target.lists) || {})) {
+      if (entry && entry[0]) allListNames.add(String(entry[0]));
+    }
+    const EXPLICIT_LIST_OPS = new Set([
+      'data_addtolist', 'data_deleteoflist', 'data_deletealloflist', 'data_insertatlist',
+      'data_replaceitemoflist', 'data_itemoflist', 'data_itemnumoflist',
+      'data_showlist', 'data_hidelist', 'data_listcontents'
+    ]);
+    const explicitLists = new Set();
+    for (const b of Object.values(blocks || {})) {
+      if (!b) continue;
+      if (b.fields && b.fields.LIST && b.fields.LIST[0]) {
+        const [lName, lId] = b.fields.LIST;
+        allListNames.add(String(lName));
+        if (EXPLICIT_LIST_OPS.has(b.opcode)) {
+          explicitLists.add((isLocalList(lName, lId) ? 'L:' : 'G:') + String(lName));
+        }
+      }
+      for (const inp of Object.values(b.inputs || {})) {
+        if (Array.isArray(inp) && Array.isArray(inp[1]) && inp[1][0] === 13 && inp[1][1]) {
+          const lName = String(inp[1][1]);
+          const lId = inp[1][2] ?? null;
+          allListNames.add(lName);
+          explicitLists.add((isLocalList(lName, lId) ? 'L:' : 'G:') + lName);
+        }
+      }
+    }
+
+    function canUsePythonicList(listName, listId, requireExplicit = false) {
+      const name = String(listName || '');
+      if (!VALID_IDENT_RE.test(name)) return false;
+      if (PYTHON_RESERVED_IDENTS.has(name) || DSL_BUILTIN_NAMES.has(name)) return false;
+      if (varAndParamIdents.has(name)) return false;
+      const local = isLocalList(name, listId);
+      if (!local && target && !target.isStage && Object.values(target.lists || {}).some((l) => l && l[0] === name)) {
+        return false;
+      }
+      if (requireExplicit && !explicitLists.has((local ? 'L:' : 'G:') + name)) return false;
+      return true;
+    }
+
+    function formatListRef(listName, listId) {
+      return isLocalList(listName, listId) ? `self.${listName}` : String(listName);
+    }
+
+    function isBareListNameExpr(exprText) {
+      const s = String(exprText || '').trim();
+      const bare = s.startsWith('self.') ? s.slice(5) : s;
+      return VALID_IDENT_RE.test(bare) && allListNames.has(bare);
+    }
+
     function formatVarName(varName, varId) {
       const local = isLocalVar(varName, varId);
       const map = local ? localVarMap : globalVarMap;
@@ -290,8 +359,12 @@
           return `letter_of(${readInput(b, 'LETTER')}, ${readInput(b, 'STRING')})`;
         case 'operator_length':
           return `length_of(${readInput(b, 'STRING')})`;
-        case 'operator_contains':
-          return `contains(${readInput(b, 'STRING1')}, ${readInput(b, 'STRING2')})`;
+        case 'operator_contains': {
+          const hay = readInput(b, 'STRING1');
+          const needle = readInput(b, 'STRING2');
+          if (!isBareListNameExpr(hay)) return `(${needle} in ${hay})`;
+          return `contains(${hay}, ${needle})`;
+        }
         case 'operator_round':
           return `round_num(${readInput(b, 'NUM')})`;
         case 'operator_mathop': {
@@ -341,6 +414,19 @@
             if (inner.opcode === 'operator_lt') {
               return `(${readInput(inner, 'OPERAND1')} >= ${readInput(inner, 'OPERAND2')})`;
             }
+            if (inner.opcode === 'data_listcontainsitem') {
+              const [listName, listId] = readFieldWithId(inner, 'LIST', 'list');
+              if (canUsePythonicList(listName, listId, true)) {
+                return `(${readInput(inner, 'ITEM')} not in ${formatListRef(listName, listId)})`;
+              }
+            }
+            if (inner.opcode === 'operator_contains') {
+              const hay = readInput(inner, 'STRING1');
+              const needle = readInput(inner, 'STRING2');
+              if (!isBareListNameExpr(hay)) {
+                return `(${needle} not in ${hay})`;
+              }
+            }
           }
           const operandExpr = b.inputs && b.inputs.OPERAND && b.inputs.OPERAND[1] ? readInput(b, 'OPERAND') : 'False';
           return `not (${operandExpr})`;
@@ -373,16 +459,25 @@
           return `translate(${readInput(b, 'WORDS')}, ${readMenuOrExpr(b, 'LANGUAGE', 'languages', 'en')})`;
         case 'data_itemoflist': {
           const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
+          if (canUsePythonicList(listName, listId, false)) {
+            return `${formatListRef(listName, listId)}[${readInput(b, 'INDEX')}]`;
+          }
           const fn = isLocalList(listName, listId) ? 'local_list_item' : 'list_item';
           return `${fn}(${JSON.stringify(listName)}, ${readInput(b, 'INDEX')})`;
         }
         case 'data_lengthoflist': {
           const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
+          if (canUsePythonicList(listName, listId, true)) {
+            return `len(${formatListRef(listName, listId)})`;
+          }
           const fn = isLocalList(listName, listId) ? 'local_list_length' : 'list_length';
           return `${fn}(${JSON.stringify(listName)})`;
         }
         case 'data_listcontainsitem': {
           const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
+          if (canUsePythonicList(listName, listId, true)) {
+            return `(${readInput(b, 'ITEM')} in ${formatListRef(listName, listId)})`;
+          }
           const fn = isLocalList(listName, listId) ? 'local_list_contains' : 'list_contains';
           return `${fn}(${JSON.stringify(listName)}, ${readInput(b, 'ITEM')})`;
         }
@@ -410,7 +505,9 @@
       decompileReporter,
       isLocalVar,
       isLocalList,
-      formatVarName
+      formatVarName,
+      canUsePythonicList,
+      formatListRef
     };
   }
 
@@ -448,8 +545,27 @@
       readLowerMenuOrExpr,
       isLocalVar,
       isLocalList,
-      formatVarName
+      formatVarName,
+      canUsePythonicList,
+      formatListRef
     } = createBlockReader(blocks, target, stageTarget, markUnknown);
+
+    const blockCommentMap = new Map();
+    for (const [, cm] of Object.entries(target.comments || {})) {
+      if (cm && cm.blockId && blocks[cm.blockId] && typeof cm.text === 'string' && cm.text.trim() !== '') {
+        const prev = blockCommentMap.get(cm.blockId);
+        blockCommentMap.set(cm.blockId, prev ? `${prev}\n${cm.text}` : cm.text);
+      }
+    }
+    function formatCommentLines(blockId, pad) {
+      const text = blockCommentMap.get(blockId);
+      if (!text) return [];
+      return text
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .split('\n')
+        .map((ln) => (ln === '' ? `${pad}#` : `${pad}# ${ln}`));
+    }
 
     const listBlockOps = new Set([
       'data_addtolist',
@@ -480,9 +596,10 @@
       return readInput(b, inputName);
     }
 
-    function decompileIf(b, indent, keyword = 'if', visited = new Set()) {
+    function decompileIf(b, bId, indent, keyword = 'if', visited = new Set()) {
       const lines = [];
       const pad = '    '.repeat(indent);
+      lines.push(...formatCommentLines(bId, pad));
       lines.push(`${pad}${keyword} ${readCondition(b, 'CONDITION')}:`);
       const sub1 = b.inputs && b.inputs.SUBSTACK ? b.inputs.SUBSTACK[1] : null;
       lines.push(...(sub1 ? decompileChain(sub1, indent + 1, visited) : [`${pad}    pass`]));
@@ -497,7 +614,7 @@
           !blocks[sub2].next
         ) {
           visited.add(sub2);
-          lines.push(...decompileIf(blocks[sub2], indent, 'elif', visited));
+          lines.push(...decompileIf(blocks[sub2], sub2, indent, 'elif', visited));
         } else {
           lines.push(`${pad}else:`);
           lines.push(...(sub2 ? decompileChain(sub2, indent + 1, visited) : [`${pad}    pass`]));
@@ -514,6 +631,7 @@
       while (currId && blocks[currId] && !visited.has(currId)) {
         visited.add(currId);
         const b = blocks[currId];
+        const stmtStart = lines.length;
         switch (b.opcode) {
           case 'motion_movesteps':
             lines.push(`${pad}move(${readInput(b, 'STEPS')})`);
@@ -816,8 +934,12 @@
           }
           case 'data_replaceitemoflist': {
             const [listName, listId] = readFieldWithId(b, 'LIST', 'list');
-            const fn = isLocalList(listName, listId) ? 'local_list_replace' : 'list_replace';
-            lines.push(`${pad}${fn}(${JSON.stringify(listName)}, ${readInput(b, 'INDEX')}, ${readInput(b, 'ITEM')})`);
+            if (canUsePythonicList(listName, listId, false)) {
+              lines.push(`${pad}${formatListRef(listName, listId)}[${readInput(b, 'INDEX')}] = ${readInput(b, 'ITEM')}`);
+            } else {
+              const fn = isLocalList(listName, listId) ? 'local_list_replace' : 'list_replace';
+              lines.push(`${pad}${fn}(${JSON.stringify(listName)}, ${readInput(b, 'INDEX')}, ${readInput(b, 'ITEM')})`);
+            }
             break;
           }
 
@@ -861,6 +983,7 @@
               bodyLines.pop();
               loopVar = 'i';
             }
+            lines.push(...formatCommentLines(currId, pad));
             lines.push(`${pad}for ${loopVar} in range(${times}):`);
             lines.push(...bodyLines);
             break;
@@ -879,12 +1002,22 @@
           }
           case 'control_if':
           case 'control_if_else':
-            lines.push(...decompileIf(b, indent, 'if', visited));
+            lines.push(...decompileIf(b, currId, indent, 'if', visited));
             break;
 
           default:
             markUnknown(b.opcode);
             lines.push(tr('dec_unknown_block_line', { pad: pad, opcode: b.opcode }));
+        }
+        if (
+          b.opcode !== 'control_repeat' &&
+          b.opcode !== 'control_if' &&
+          b.opcode !== 'control_if_else' &&
+          lines.length > stmtStart &&
+          !unsupportedByRoot.has(currentRoot)
+        ) {
+          const cmLines = formatCommentLines(currId, pad);
+          if (cmLines.length > 0) lines.splice(stmtStart, 0, ...cmLines);
         }
         currId = b.next;
       }
@@ -918,7 +1051,7 @@
     for (const [rootId, hat] of topBlocks) {
       currentRoot = rootId;
       const partsMark = parts.length;
-      emitScript(hat);
+      emitScript(hat, rootId);
       if (unsupportedByRoot.has(rootId)) {
         parts.length = partsMark;
         parts.push(
@@ -930,7 +1063,7 @@
     if (report) report.unsupported = unsupportedByRoot;
     return parts.join('\n');
 
-    function emitScript(hat) {
+    function emitScript(hat, rootId) {
       if (hat.opcode === 'procedures_definition') {
         const protoId = hat.inputs && hat.inputs.custom_block ? hat.inputs.custom_block[1] : null;
         const proto = protoId ? blocks[protoId] : null;
@@ -945,6 +1078,8 @@
         const isWarp = mut.warp === 'true' || mut.warp === true;
         const argKinds = procArgKinds(mut.proccode);
         const argDecls = argNames.map((n, i) => (argKinds[i] === '%b' ? `${n}: bool` : n)).join(', ');
+        const cmLines = formatCommentLines(rootId, '');
+        if (cmLines.length > 0) parts.push(cmLines.join('\n'));
         parts.push(isWarp ? `@warp\ndef ${fnName}(${argDecls}):` : `def ${fnName}(${argDecls}):`);
         const bodyLines = hat.next ? decompileChain(hat.next, 1) : ['    pass'];
         parts.push(bodyLines.join('\n') + '\n');
@@ -999,6 +1134,8 @@
 
       handlerIndex++;
       fnName = allocFnName(fnName);
+      const hatCmLines = formatCommentLines(rootId, '');
+      if (hatCmLines.length > 0) parts.push(hatCmLines.join('\n'));
       parts.push(`${dec}\ndef ${fnName}():`);
       const bodyLines = hat.next ? decompileChain(hat.next, 1) : ['    pass'];
       parts.push(bodyLines.join('\n') + '\n');

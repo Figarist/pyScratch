@@ -17,8 +17,8 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 - [x] **`.sb3` ZIP unpacking and DEFLATE packing via `JSZip`** (`loadSb3` / `saveSb3` in `js/sb3Bridge.js`).
 - [x] **Preserve, generate, and render `projectJson.monitors` (`v1.2.0` + `v1.3.0`)**:
   - `show_variable` / `hide_variable` / `show_list` / `hide_list` generate and preserve `projectJson.monitors` entries, and `StagePreview` + `#stage-monitors-layer` render live `default`, `large`, interactive `slider`, and scrollable `list` monitors over the 480×360 stage.
-- [ ] **Preserve Scratch block comments (`target.comments`) on recompiled blocks as Python `#` comments and vice versa**:
-  - Workspace comments (`blockId: null`) and comments attached to preserved raw scripts survive recompilation (`compiler.js`), while comments attached to recompiled DSL blocks are still dropped.
+- [x] **Preserve Scratch block comments (`target.comments`) on recompiled blocks as Python `#` comments and vice versa (`v1.6.0`)**:
+  - Leading and inline `#` comments compile to `target.comments` entries attached to their blocks (hats, `def`/`@warp`, loops, `if`/`elif`, statements) and decompile back cleanly alongside workspace and raw-script comments.
 - [x] **Reporter expressions in single-argument menu blocks**:
   - `compileMenuOrExpr` and `compileBroadcastInput` in `js/compiler.js` (plus `readMenuOrExpr` in `js/decompiler.js`) support both literal menu shadows and dynamic variable/reporter expressions across `goto`, `glide_to`, `point_towards`, `switch_costume`, `switch_backdrop`, `switch_backdrop_and_wait`, `play_sound`, `play_sound_until_done`, `touching`, `distance_to`, `attribute_of`, `key_pressed`, `create_clone`, `broadcast`, `broadcast_and_wait`, `set_pen_param`, and `change_pen_param`.
 - [x] **Column (`col`) tracking on tokens & `CompileError`** (`tokenize` and `CompileError` in `js/compiler.js`).
@@ -181,9 +181,8 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 - [x] **Full `operator_mathop` round-trip & `StagePreview` support**: `abs`, `floor`, `ceil`/`ceiling`, `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `ln`, `log`, `exp` (`"e ^"`), `pow10` (`"10 ^"`), and `math_op(op, num)` across `compiler.js`, `decompiler.js`, and `preview.js`.
 - [x] **Floating-point `random(a, b)` (`v1.3.0`)**:
   - `compiler.js` preserves decimal literals (`0.0`, `1.0`) and `StagePreview.scratchRandom()` returns floats whenever either bound has a decimal point, matching `scratch-vm`.
-- [ ] **Pythonic list/string sugar**:
-  - `len(x)` currently aliases `operator_length` (string length) rather than dispatching to `data_lengthoflist` for known list names.
-  - `list_name[i]` indexing (`data_itemoflist`) / indexed assignment (`data_replaceitemoflist`) and `item in list_name` (`data_listcontainsitem`) / `substr in str` (`operator_contains`) are not yet parsed.
+- [x] **Pythonic list/string sugar (`v1.6.0`)**:
+  - 1-based `list_name[i]` / `self.list_name[i]` (`data_itemoflist`), `list_name[i] = val` (+ `+=`/`-=`/`*=`/`/=` -> `data_replaceitemoflist`), `item in list_name` / `not in` (`data_listcontainsitem`), `substr in str` / `not in` (`operator_contains`), and `len(list_name)` (`data_lengthoflist`) across `compiler.js`, `decompiler.js` (with safe collision fallback), and `preview.js` (including sync `@warp`).
 
 ---
 
@@ -236,8 +235,6 @@ Comprehensive parity checklist auditing the current codebase (`js/sb3Bridge.js`,
 ## 12. Remaining Open Parity & UX Items
 
 - **Open Items**:
-  - `target.comments` <-> `#` round-trip on recompiled DSL blocks (workspace & raw-script comments already survive).
-  - Pythonic `list[i]` / `item in list` / `len(list)` sugar.
   - `fisheye` and `whirl` Canvas 2D pixel-warping shaders.
   - Rotated bounding-box `if_on_edge_bounce()` and pixel-accurate costume hit-testing in `touching()` / `_handleCanvasClick()`.
   - Live microphone `AnalyserNode` for `loudness()`.

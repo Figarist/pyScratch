@@ -5,6 +5,21 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.6.0] - 2026-11-29
+
+### Added
+- **Pythonic 1-Based List & String DSL (`js/compiler.js`, `js/decompiler.js`, `js/preview.js`)**:
+  - Added 1-based list indexing (`bag[i]`, `self.bag[i]` -> `data_itemoflist`) and indexed assignment (`bag[i] = val`, `self.bag[i] = val`, plus compound `+=`, `-=`, `*=`, `/=` -> `data_replaceitemoflist`), executing cleanly in `StagePreview` including the synchronous `@warp` fast-path.
+  - Added `in` and `not in` membership operators for both lists (`data_listcontainsitem`) and strings (`operator_contains`), with automatic compile-time and runtime disambiguation between known lists and string expressions.
+  - Upgraded `len(x)` to dispatch to `data_lengthoflist` for known global/local lists while keeping `operator_length` for strings and `length_of(s)`.
+  - Updated `decompileTarget` to emit idiomatic Pythonic syntax (`bag[i]`, `bag[i] = val`, `len(bag)`, `x in bag`, `x not in bag`, `sub in s`, `sub not in s`) when list names are valid collision-free identifiers, automatically falling back to `list_*` / `local_list_*` / `contains(...)` for names with spaces, reserved/builtin collisions, variable collisions, or unreferenced solo lists.
+- **Bidirectional Block Comment Round-Trip (`js/compiler.js`, `js/decompiler.js`)**:
+  - Preserves Scratch block comments (`target.comments`) on recompiled DSL blocks as leading Python `#` comments (including multi-line comments and comments on hats, `def` / `@warp`, loops, `if`/`elif`, and statements), and compiles both leading and inline trailing `#` comments back into `target.comments` with `block.comment` back-references while skipping line-1 decompiler headers.
+- **Hardening & Tests (`js/compiler.js`, `js/preview.js`, `test/test_roundtrip.js`)**:
+  - Switched compiler symbol tables (`variables`, `localVariables`, `lists`, `localLists`, `procedures`, `generatedComments`) to `Object.create(null)` to eliminate prototype collisions (`toString`, `constructor`, `valueOf`).
+  - Added pre-execution AST list scanning in `StagePreview._prepareActorAst` so empty-list checks (`"0" in empty_bag`, `len(empty_bag)`) evaluate accurately before the first `list_add`.
+  - Added Suite 18 in `test/test_roundtrip.js` and updated 4-way version sync + `?v=1.6.0` across all 5 locale pages.
+
 ## [1.5.2] - 2026-11-29
 
 ### Fixed
