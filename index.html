@@ -182,7 +182,7 @@
     </a>
 
     <div class="menu" id="menu-lang">
-      <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-lang-list" data-l10n-aria="menu_lang" aria-label="Мова"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="lang-code notranslate" id="lang-current-code" translate="no">UK</span><span class="caret" aria-hidden="true"></span></button>
+      <button type="button" class="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-lang-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="lang-code notranslate" id="lang-current-code" translate="no">UK</span><span class="caret" aria-hidden="true"></span></button>
       <div class="menu-list notranslate" id="menu-lang-list" role="menu" translate="no">
           <button type="button" role="menuitemradio" aria-checked="true" class="lang-btn active" data-lang="uk">UK · Українська</button>
           <button type="button" role="menuitemradio" aria-checked="false" class="lang-btn" data-lang="en">EN · English</button>
@@ -281,7 +281,7 @@
 
           <div class="flyout notranslate" id="quick-palette" translate="no" data-i18n-title="palette_title" title="Натисніть, щоб вставити команду в курсор">
         <section class="flyout-group hidden" data-group="motion" aria-labelledby="fh-motion">
-          <h3 class="flyout-title" id="fh-motion" data-l10n="cat_motion">Рух</h3>
+          <h2 class="flyout-title" id="fh-motion" data-l10n="cat_motion">Рух</h2>
           <button type="button" class="palette-chip" data-insert="move(10)">move(10)</button>
           <button type="button" class="palette-chip" data-insert="turn_right(15)">turn_right(15)</button>
           <button type="button" class="palette-chip" data-insert="turn_left(15)">turn_left(15)</button>
@@ -303,7 +303,7 @@
           <button type="button" class="palette-chip reporter" data-insert="direction()">direction()</button>
         </section>
         <section class="flyout-group hidden" data-group="looks" aria-labelledby="fh-looks">
-          <h3 class="flyout-title" id="fh-looks" data-l10n="cat_looks">Вигляд</h3>
+          <h2 class="flyout-title" id="fh-looks" data-l10n="cat_looks">Вигляд</h2>
           <button type="button" class="palette-chip" data-insert="say(&quot;Привіт!&quot;, 2)">say(&quot;Привіт!&quot;, 2)</button>
           <button type="button" class="palette-chip" data-insert="think(&quot;Хм...&quot;, 2)">think(&quot;Хм...&quot;, 2)</button>
           <button type="button" class="palette-chip" data-insert="switch_costume(&quot;costume1&quot;)">switch_costume(&quot;costume1&quot;)</button>
@@ -324,7 +324,7 @@
           <button type="button" class="palette-chip reporter" data-insert="size()">size()</button>
         </section>
         <section class="flyout-group hidden" data-group="sound" aria-labelledby="fh-sound">
-          <h3 class="flyout-title" id="fh-sound" data-l10n="cat_sound">Звук</h3>
+          <h2 class="flyout-title" id="fh-sound" data-l10n="cat_sound">Звук</h2>
           <button type="button" class="palette-chip" data-insert="play_sound(&quot;pop&quot;)">play_sound(&quot;pop&quot;)</button>
           <button type="button" class="palette-chip" data-insert="play_sound_until_done(&quot;pop&quot;)">play_sound_until_done(&quot;pop&quot;)</button>
           <button type="button" class="palette-chip" data-insert="stop_all_sounds()">stop_all_sounds()</button>
@@ -336,7 +336,7 @@
           <button type="button" class="palette-chip reporter" data-insert="volume()">volume()</button>
         </section>
         <section class="flyout-group hidden" data-group="events" aria-labelledby="fh-events">
-          <h3 class="flyout-title" id="fh-events" data-l10n="cat_events">Події</h3>
+          <h2 class="flyout-title" id="fh-events" data-l10n="cat_events">Події</h2>
           <button type="button" class="palette-chip hat" data-insert="@when_flag_clicked\ndef main():\n    move(10)\n">@when_flag_clicked</button>
           <button type="button" class="palette-chip hat" data-insert="@when_key_pressed(&quot;space&quot;)\ndef on_key():\n    move(10)\n">@when_key_pressed(&quot;space&quot;)</button>
           <button type="button" class="palette-chip hat" data-insert="@when_this_sprite_clicked\ndef on_click():\n    move(10)\n">@when_this_sprite_clicked</button>
@@ -349,7 +349,7 @@
           <button type="button" class="palette-chip" data-insert="broadcast_and_wait(&quot;msg&quot;)">broadcast_and_wait(&quot;msg&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="control" aria-labelledby="fh-control">
-          <h3 class="flyout-title" id="fh-control" data-l10n="cat_control">Керування</h3>
+          <h2 class="flyout-title" id="fh-control" data-l10n="cat_control">Керування</h2>
           <button type="button" class="palette-chip" data-insert="wait(1)">wait(1)</button>
           <button type="button" class="palette-chip" data-insert="for i in range(10):\n    move(10)\n">for i in range(10):</button>
           <button type="button" class="palette-chip" data-insert="while True:\n    move(10)\n">while True:</button>
@@ -362,7 +362,7 @@
           <button type="button" class="palette-chip" data-insert="delete_this_clone()">delete_this_clone()</button>
         </section>
         <section class="flyout-group hidden" data-group="sensing" aria-labelledby="fh-sensing">
-          <h3 class="flyout-title" id="fh-sensing" data-l10n="cat_sensing">Датчики</h3>
+          <h2 class="flyout-title" id="fh-sensing" data-l10n="cat_sensing">Датчики</h2>
           <button type="button" class="palette-chip" data-insert="ask(&quot;Як тебе звати?&quot;)">ask(&quot;Як тебе звати?&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="answer()">answer()</button>
           <button type="button" class="palette-chip boolean" data-insert="key_pressed(&quot;space&quot;)">key_pressed(&quot;space&quot;)</button>
@@ -383,7 +383,7 @@
           <button type="button" class="palette-chip reporter" data-insert="loudness()">loudness()</button>
         </section>
         <section class="flyout-group hidden" data-group="operators" aria-labelledby="fh-operators">
-          <h3 class="flyout-title" id="fh-operators" data-l10n="cat_operators">Оператори</h3>
+          <h2 class="flyout-title" id="fh-operators" data-l10n="cat_operators">Оператори</h2>
           <button type="button" class="palette-chip reporter" data-insert="random(1, 10)">random(1, 10)</button>
           <button type="button" class="palette-chip reporter" data-insert="join(&quot;hello &quot;, &quot;world&quot;)">join(&quot;hello &quot;, &quot;world&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="letter_of(1, &quot;world&quot;)">letter_of(1, &quot;world&quot;)</button>
@@ -398,7 +398,7 @@
           <button type="button" class="palette-chip reporter" data-insert="ln(10)">ln(10)</button>
         </section>
         <section class="flyout-group hidden" data-group="variables" aria-labelledby="fh-variables">
-          <h3 class="flyout-title" id="fh-variables" data-l10n="cat_variables">Змінні</h3>
+          <h2 class="flyout-title" id="fh-variables" data-l10n="cat_variables">Змінні</h2>
           <button type="button" class="palette-chip" data-insert="score = 0">score = 0</button>
           <button type="button" class="palette-chip" data-insert="score += 1">score += 1</button>
           <button type="button" class="palette-chip" data-insert="self.hp = 100">self.hp = 100</button>
@@ -418,14 +418,14 @@
           <button type="button" class="palette-chip" data-insert="local_list(&quot;items&quot;)">local_list(&quot;items&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="myblocks" aria-labelledby="fh-myblocks">
-          <h3 class="flyout-title" id="fh-myblocks" data-l10n="cat_myblocks">Мої блоки</h3>
+          <h2 class="flyout-title" id="fh-myblocks" data-l10n="cat_myblocks">Мої блоки</h2>
           <button type="button" class="palette-chip" data-insert="def my_block(x, y):\n    move(x)\n    turn_right(y)\n">def my_block(x, y):</button>
           <button type="button" class="palette-chip" data-insert="@warp\ndef fast_block():\n    move(10)\n">@warp def fast_block():</button>
           <button type="button" class="palette-chip" data-insert="def jump(height, flag: bool):\n    if flag:\n        change_y(height)\n">def jump(height, flag: bool):</button>
           <button type="button" class="palette-chip" data-insert="my_block(10, 15)">my_block(10, 15)</button>
         </section>
         <section class="flyout-group hidden" data-group="pen" aria-labelledby="fh-pen">
-          <h3 class="flyout-title" id="fh-pen" data-l10n="cat_pen">Олівець</h3>
+          <h2 class="flyout-title" id="fh-pen" data-l10n="cat_pen">Олівець</h2>
           <button type="button" class="palette-chip" data-insert="pen_down()">pen_down()</button>
           <button type="button" class="palette-chip" data-insert="pen_up()">pen_up()</button>
           <button type="button" class="palette-chip" data-insert="pen_clear()">pen_clear()</button>
@@ -434,7 +434,7 @@
           <button type="button" class="palette-chip" data-insert="set_pen_size(3)">set_pen_size(3)</button>
         </section>
         <section class="flyout-group hidden" data-group="music" aria-labelledby="fh-music">
-          <h3 class="flyout-title" id="fh-music" data-l10n="cat_music">Музика</h3>
+          <h2 class="flyout-title" id="fh-music" data-l10n="cat_music">Музика</h2>
           <button type="button" class="palette-chip" data-insert="play_drum(1, 0.25)">play_drum(1, 0.25)</button>
           <button type="button" class="palette-chip" data-insert="rest(0.25)">rest(0.25)</button>
           <button type="button" class="palette-chip" data-insert="play_note(60, 0.5)">play_note(60, 0.5)</button>
@@ -444,30 +444,30 @@
           <button type="button" class="palette-chip reporter" data-insert="tempo()">tempo()</button>
         </section>
         <section class="flyout-group hidden" data-group="text2speech" aria-labelledby="fh-text2speech">
-          <h3 class="flyout-title" id="fh-text2speech" data-l10n="cat_text2speech">Озвучення тексту</h3>
+          <h2 class="flyout-title" id="fh-text2speech" data-l10n="cat_text2speech">Озвучення тексту</h2>
           <button type="button" class="palette-chip" data-insert="speak(&quot;Hello&quot;)">speak(&quot;Hello&quot;)</button>
           <button type="button" class="palette-chip" data-insert="set_voice(&quot;alto&quot;)">set_voice(&quot;alto&quot;)</button>
           <button type="button" class="palette-chip" data-insert="set_language(&quot;en&quot;)">set_language(&quot;en&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="translate" aria-labelledby="fh-translate">
-          <h3 class="flyout-title" id="fh-translate" data-l10n="cat_translate">Переклад</h3>
+          <h2 class="flyout-title" id="fh-translate" data-l10n="cat_translate">Переклад</h2>
           <button type="button" class="palette-chip reporter" data-insert="translate(&quot;hello&quot;, &quot;es&quot;)">translate(&quot;hello&quot;, &quot;es&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="language()">language()</button>
         </section>
         <section class="flyout-group hidden" data-group="videoSensing" aria-labelledby="fh-videoSensing">
-          <h3 class="flyout-title" id="fh-videoSensing" data-l10n="cat_videoSensing">Відеоспостереження</h3>
+          <h2 class="flyout-title" id="fh-videoSensing" data-l10n="cat_videoSensing">Відеоспостереження</h2>
           <button type="button" class="palette-chip hat" data-insert="@when_video_motion_greater_than(10)\ndef on_video_motion():\n    say(&quot;Рух!&quot;, 1)\n">@when_video_motion_greater_than(10)</button>
           <button type="button" class="palette-chip reporter" data-insert="video_on(&quot;motion&quot;, &quot;this sprite&quot;)">video_on(&quot;motion&quot;, &quot;this sprite&quot;)</button>
           <button type="button" class="palette-chip" data-insert="video_toggle(&quot;on&quot;)">video_toggle(&quot;on&quot;)</button>
           <button type="button" class="palette-chip" data-insert="set_video_transparency(50)">set_video_transparency(50)</button>
         </section>
         <section class="flyout-group hidden" data-group="makeymakey" aria-labelledby="fh-makeymakey">
-          <h3 class="flyout-title" id="fh-makeymakey" data-l10n="cat_makeymakey">Makey Makey</h3>
+          <h2 class="flyout-title" id="fh-makeymakey" data-l10n="cat_makeymakey">Makey Makey</h2>
           <button type="button" class="palette-chip hat" data-insert="@when_makey_key_pressed(&quot;SPACE&quot;)\ndef on_makey():\n    move(10)\n">@when_makey_key_pressed(&quot;SPACE&quot;)</button>
           <button type="button" class="palette-chip hat" data-insert="@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)\ndef on_seq():\n    say(&quot;Комбо!&quot;, 1)\n">@when_makey_sequence_pressed(&quot;LEFT UP RIGHT&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="wedo2" aria-labelledby="fh-wedo2">
-          <h3 class="flyout-title" id="fh-wedo2" data-l10n="cat_wedo2">WeDo 2.0</h3>
+          <h2 class="flyout-title" id="fh-wedo2" data-l10n="cat_wedo2">WeDo 2.0</h2>
           <button type="button" class="palette-chip" data-insert="wedo_motor_on_for(&quot;motor&quot;, 1)">wedo_motor_on_for(&quot;motor&quot;, 1)</button>
           <button type="button" class="palette-chip" data-insert="wedo_motor_on(&quot;motor&quot;)">wedo_motor_on(&quot;motor&quot;)</button>
           <button type="button" class="palette-chip" data-insert="wedo_motor_off(&quot;motor&quot;)">wedo_motor_off(&quot;motor&quot;)</button>
@@ -481,7 +481,7 @@
           <button type="button" class="palette-chip reporter" data-insert="wedo_tilt_angle(&quot;up&quot;)">wedo_tilt_angle(&quot;up&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="microbit" aria-labelledby="fh-microbit">
-          <h3 class="flyout-title" id="fh-microbit" data-l10n="cat_microbit">micro:bit</h3>
+          <h2 class="flyout-title" id="fh-microbit" data-l10n="cat_microbit">micro:bit</h2>
           <button type="button" class="palette-chip hat" data-insert="@when_microbit_button_pressed(&quot;A&quot;)\ndef on_mb_btn():\n    move(10)\n">@when_microbit_button_pressed(&quot;A&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="microbit_button_pressed(&quot;A&quot;)">microbit_button_pressed(&quot;A&quot;)</button>
           <button type="button" class="palette-chip hat" data-insert="@when_microbit_gesture(&quot;shaken&quot;)\ndef on_mb_gest():\n    move(10)\n">@when_microbit_gesture(&quot;shaken&quot;)</button>
@@ -494,7 +494,7 @@
           <button type="button" class="palette-chip hat" data-insert="@when_microbit_pin_connected(&quot;0&quot;)\ndef on_mb_pin():\n    move(10)\n">@when_microbit_pin_connected(&quot;0&quot;)</button>
         </section>
         <section class="flyout-group hidden" data-group="ev3" aria-labelledby="fh-ev3">
-          <h3 class="flyout-title" id="fh-ev3" data-l10n="cat_ev3">EV3</h3>
+          <h2 class="flyout-title" id="fh-ev3" data-l10n="cat_ev3">EV3</h2>
           <button type="button" class="palette-chip" data-insert="ev3_motor_clockwise(&quot;A&quot;, 1)">ev3_motor_clockwise(&quot;A&quot;, 1)</button>
           <button type="button" class="palette-chip" data-insert="ev3_motor_counter_clockwise(&quot;A&quot;, 1)">ev3_motor_counter_clockwise(...)</button>
           <button type="button" class="palette-chip" data-insert="ev3_set_motor_power(&quot;A&quot;, 100)">ev3_set_motor_power(&quot;A&quot;, 100)</button>
@@ -508,7 +508,7 @@
           <button type="button" class="palette-chip" data-insert="ev3_beep(60, 0.5)">ev3_beep(60, 0.5)</button>
         </section>
         <section class="flyout-group hidden" data-group="boost" aria-labelledby="fh-boost">
-          <h3 class="flyout-title" id="fh-boost" data-l10n="cat_boost">BOOST</h3>
+          <h2 class="flyout-title" id="fh-boost" data-l10n="cat_boost">BOOST</h2>
           <button type="button" class="palette-chip" data-insert="boost_motor_on_for(&quot;A&quot;, 1)">boost_motor_on_for(&quot;A&quot;, 1)</button>
           <button type="button" class="palette-chip" data-insert="boost_motor_on_for_rotation(&quot;A&quot;, 1)">boost_motor_on_for_rotation(...)</button>
           <button type="button" class="palette-chip" data-insert="boost_motor_on(&quot;A&quot;)">boost_motor_on(&quot;A&quot;)</button>
@@ -523,7 +523,7 @@
           <button type="button" class="palette-chip" data-insert="boost_set_light_color(50)">boost_set_light_color(50)</button>
         </section>
         <section class="flyout-group hidden" data-group="gdxfor" aria-labelledby="fh-gdxfor">
-          <h3 class="flyout-title" id="fh-gdxfor" data-l10n="cat_gdxfor">Go Direct</h3>
+          <h2 class="flyout-title" id="fh-gdxfor" data-l10n="cat_gdxfor">Go Direct</h2>
           <button type="button" class="palette-chip hat" data-insert="@when_gdx_gesture(&quot;shaken&quot;)\ndef on_gdx_gest():\n    move(10)\n">@when_gdx_gesture(&quot;shaken&quot;)</button>
           <button type="button" class="palette-chip hat" data-insert="@when_gdx_force(&quot;pushed&quot;)\ndef on_gdx_force():\n    move(10)\n">@when_gdx_force(&quot;pushed&quot;)</button>
           <button type="button" class="palette-chip reporter" data-insert="gdx_force()">gdx_force()</button>
