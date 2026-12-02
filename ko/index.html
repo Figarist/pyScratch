@@ -645,7 +645,7 @@
         <li>코드를 수정하고 초록 깃발(또는 Ctrl+Enter)을 눌러 무대에서 프로젝트를 실행합니다.</li>
         <li>「파일 → .sb3 저장」을 누른 다음 다운로드한 파일을 Scratch의 「파일 → 컴퓨터에서 불러오기」로 엽니다.</li>
       </ol>
-      <p>「인스펙터 (.sb3)」 탭에서는 Scratch 온라인 제한(project.json 5 MB, 파일당 리소스 10 MB)을 점검하고 사용하지 않는 모양과 소리를 한 번에 정리할 수 있습니다.</p>
+      <p>「인스펙터 (.sb3)」 탭에서는 Scratch 온라인 제한(project.json 5 MB, 파일당 리소스 10 MB)을 점검하고 사용하지 않는 모양과 소리를 한 번에 정리할 수 있습니다. Scratch에 「Project could not save」가 뜬다면 <a href="https://sivochka.com/ko/blog/scratch-project-wont-save/?ref=pyScratch">스크래치 저장 안됨: 해결 방법</a>을 참고하세요.</p>
       <h2>파이썬 코드로 할 수 있는 것</h2>
       <p>이 코드는 각 함수가 Scratch 블록에 1:1로 대응하는 소형 파이썬 방언입니다: <code>move(10)</code>, <code>say("Hello!", 2)</code>, <code>if touching("edge"):</code>, <code>for i in range(10):</code>, <code>while True:</code> 등을 지원합니다. <code>@when_flag_clicked</code>나 <code>@when_key_pressed("space")</code> 같은 데코레이터는 이벤트 모자 블록이 되고, <code>def</code>는 나만의 블록을 정의하며(<code>@warp</code>는 화면 새로고침 없이 실행), <code>score = 0</code>은 모든 스프라이트 공용 변수, <code>self.hp = 100</code>은 이 스프라이트 전용 지역 변수가 됩니다.</p>
       <p>동작, 형태, 소리, 이벤트, 제어, 감지, 연산, 변수와 리스트, 나만의 블록과 복제본은 물론 펜, 음악, 텍스트 음성 변환, 번역, 비디오 감지, Makey Makey 확장 기능까지 지원합니다. 「API 레퍼런스」 탭에서 모든 명령어를 확인할 수 있으며 9개의 학습 템플릿(핑퐁, 미로, 클리커 게임 등)이 기본 예제로 제공됩니다.</p>
