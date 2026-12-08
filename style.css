@@ -3422,3 +3422,27 @@ body.embed-stage.stage-small .stage-area {
 .hidden {
   display: none !important;
 }
+
+/* Seasonal decorative snow (js/snow.js) */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snow span {
+  position: absolute;
+  pointer-events: none;
+  top: -30px;
+  color: var(--sc-motion);
+  will-change: transform;
+  animation: snow-fall linear infinite;
+}
+.snow-paused span { animation-play-state: paused; }
+@keyframes snow-fall {
+  0%   { transform: translate3d(0, 0, 0); }
+  50%  { transform: translate3d(var(--sway, 20px), 55vh, 0); }
+  100% { transform: translate3d(0, calc(100vh + 40px), 0); }
+}
+@media print { .snow { display: none; } }
