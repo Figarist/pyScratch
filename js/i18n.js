@@ -1702,7 +1702,9 @@
             break;
           }
         }
+        if (!target) target = 'en';
       }
+      if (!target) target = 'en';
       if (target && target !== 'uk') {
         var url = getLangUrl(target);
         if (url) window.location.replace(url);
