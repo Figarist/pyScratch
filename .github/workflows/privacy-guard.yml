@@ -18,7 +18,7 @@ jobs:
           import os, re, subprocess, sys
 
           files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
-          allowed_legacy = {"TODO.md", "docs/DSL_REFERENCE.md", "docs/STYLE_GUIDE.md"}
+          allowed_legacy = {"docs/DSL_REFERENCE.md", "docs/STYLE_GUIDE.md"}
           errors = []
 
           generic_forbidden_re = re.compile(
