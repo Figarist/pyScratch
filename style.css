@@ -3082,6 +3082,37 @@ body.stage-small .info-row {
   color: var(--sc-text);
 }
 
+.seo-table-wrap {
+  margin: 14px 0 18px;
+  overflow-x: auto;
+}
+
+.seo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.seo-table th,
+.seo-table td {
+  padding: 9px 12px;
+  border: 1px solid var(--sc-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.seo-table thead th {
+  background: var(--sc-workspace-bg);
+  color: var(--sc-purple-dark);
+  font-weight: 700;
+}
+
+.seo-table tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .seo-guide-foot {
   margin-top: 24px;
   padding-top: 14px;
