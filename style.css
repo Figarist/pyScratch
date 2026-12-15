@@ -3202,6 +3202,9 @@ body.embed-stage.stage-small .stage-area {
 
   .menu-links {
     margin-left: 0;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .gui {
