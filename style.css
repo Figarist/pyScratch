@@ -427,6 +427,7 @@ button.danger:hover {
 .editor-area {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -435,12 +436,15 @@ button.danger:hover {
 /* Tab bar: Code / Costumes / Sounds (+ tools) */
 .tab-row {
   display: flex;
+  flex-wrap: wrap-reverse;
   align-items: flex-end;
+  gap: 4px 8px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .tab-bar {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: flex-end;
@@ -449,17 +453,13 @@ button.danger:hover {
   min-height: 42px;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.tab-bar::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
 }
 
 .editor-tab {
   height: 38px;
-  padding: 0 14px;
-  gap: 7px;
+  padding: 0 11px;
+  gap: 6px;
   background: var(--sc-tab-inactive);
   color: #4A5166;
   border: 1px solid var(--ui-border);
@@ -495,7 +495,7 @@ button.danger:hover {
   width: 1px;
   align-self: center;
   height: 22px;
-  margin: 0 6px;
+  margin: 0 4px;
   background: var(--ui-border);
   flex: none;
 }
@@ -503,10 +503,14 @@ button.danger:hover {
 .tab-bar-end {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   align-self: center;
-  padding: 0 4px 4px 8px;
-  flex: none;
+  margin-left: auto;
+  padding: 0 4px 4px 0;
+  position: relative;
+  z-index: 10;
+  flex: 0 0 auto;
 }
 
 .btn-new-proj {
@@ -572,6 +576,8 @@ button.danger:hover {
 /* Panes */
 .panes {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   display: flex;
 }
@@ -579,6 +585,7 @@ button.danger:hover {
 .pane {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   min-height: 0;
   background: #FFFFFF;
   border: 1px solid var(--ui-border);
@@ -2209,6 +2216,8 @@ body.stage-small .info-row {
    ========================================================================== */
 #pane-blocks {
   padding: 0;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   background-color: var(--sc-workspace-bg);
@@ -2218,6 +2227,8 @@ body.stage-small .info-row {
 
 .block-tree {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2228,6 +2239,8 @@ body.stage-small .info-row {
   top: 0;
   z-index: 6;
   flex: none;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2274,6 +2287,9 @@ body.stage-small .info-row {
   align-items: flex-start;
   gap: 24px 28px;
   padding: 18px 20px 32px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .script-stack {
@@ -3319,15 +3335,38 @@ body.embed-stage.stage-small .stage-area {
 
   .editor-tab {
     height: 44px;
-    padding: 0 12px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--ui-border);
+    border-radius: var(--sc-radius-md);
   }
 
   .editor-tab.active {
-    height: 46px;
+    height: 44px;
+    margin-bottom: 0;
+    border-color: var(--sc-purple);
   }
 
   .tab-bar {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 4px;
+    padding: 0 0 4px;
     min-height: 46px;
+  }
+
+  .tab-sep {
+    display: none;
+  }
+
+  .tab-bar-end {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+    padding: 0 2px 2px;
+  }
+
+  .pane {
+    border-radius: var(--sc-radius-md);
   }
 
   .menu-light > .menu-trigger {
@@ -3335,8 +3374,9 @@ body.embed-stage.stage-small .stage-area {
   }
 
   .menu-light > .menu-list {
-    right: auto;
-    left: -120px;
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 16px);
   }
 
   .code-pane {

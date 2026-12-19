@@ -2303,7 +2303,19 @@ def car_drive():
   const CAP_BLOCK_OPCODES = new Set(['control_stop', 'control_delete_this_clone', 'control_forever']);
 
   function formatBlockLabelHtml(rawLabel) {
-    const str = String(rawLabel || '');
+    let str = String(rawLabel || '');
+    // Display-only: show friendly localized WeDo 2.0 reporter names inside conditions/expressions
+    // without changing compiler/decompiler output or Python source.
+    if (typeof PyScratchMessages !== 'undefined' && typeof PyScratchMessages.format === 'function') {
+      const distText = PyScratchMessages.format('blk_wedo_dist');
+      str = str.replace(/\bwedo_distance\(\)/g, () => distText);
+      str = str.replace(/\bwedo_tilted\((?:"([^"\n]*)"|'([^'\n]*)')\)/g, (_, d1, d2) =>
+        PyScratchMessages.format('blk_wedo_tilted', { dir: d1 !== undefined ? d1 : d2 })
+      );
+      str = str.replace(/\bwedo_tilt_angle\((?:"([^"\n]*)"|'([^'\n]*)')\)/g, (_, d1, d2) =>
+        PyScratchMessages.format('blk_wedo_tilt_angle', { dir: d1 !== undefined ? d1 : d2 })
+      );
+    }
     const tokenRe = /"([^"\n]*)"|\(([^()\n]{1,60})\)|(?<![\w#])(-?\d+(?:\.\d+)?)(?![\w])/g;
     let out = '';
     let lastIdx = 0;
@@ -2672,7 +2684,7 @@ def car_drive():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.13.0';
+  const DECOMPILER_VERSION = '1.13.1';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
