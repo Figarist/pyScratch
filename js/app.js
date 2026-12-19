@@ -260,6 +260,52 @@ def catch_target():
     score += 1
     play_sound("pop")
     delete_this_clone()
+`,
+    wedo_milo: `# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК ВІДСТАНІ ===
+
+@when_flag_clicked
+def milo_explore():
+    wedo_set_light_color(35)
+    wedo_set_motor_power("motor", 60)
+    wedo_set_motor_direction("motor", "this way")
+    wedo_motor_on("motor")
+
+@when_wedo_distance("<", 35)
+def milo_stop():
+    wedo_motor_off("motor")
+    wedo_set_light_color(0)
+    play_sound("pop")
+`,
+    wedo_animal: `# === LEGO WeDo 2.0: ТВАРИНА + ДАТЧИК НАХИЛУ ===
+
+@when_flag_clicked
+def animal_ready():
+    wedo_set_light_color(55)
+    wedo_set_motor_power("motor", 70)
+
+@when_wedo_tilted("up")
+def animal_react():
+    wedo_set_light_color(15)
+    wedo_set_motor_direction("motor", "this way")
+    wedo_motor_on_for("motor", 1)
+    wedo_set_motor_direction("motor", "that way")
+    wedo_motor_on_for("motor", 1)
+    wedo_set_light_color(55)
+`,
+    wedo_car: `# === LEGO WeDo 2.0: АВТОМОБІЛЬ (ЦИКЛ + РЕВЕРС) ===
+
+@when_flag_clicked
+def car_drive():
+    wedo_set_motor_power("motor", 80)
+    while True:
+        wedo_set_light_color(35)
+        wedo_set_motor_direction("motor", "this way")
+        wedo_motor_on_for("motor", 2)
+        wedo_set_light_color(10)
+        wait(0.5)
+        wedo_set_motor_direction("motor", "that way")
+        wedo_motor_on_for("motor", 2)
+        wait(0.5)
 `
   };
 
@@ -294,6 +340,9 @@ def catch_target():
       ['"Перемога!"', '"You win!"'],
       ['# === ШВИДКИЙ КЛІКЕР (КЛОНИ + ТАЙМЕР) ===', '# === QUICK CLICKER (CLONES + TIMER) ==='],
       ['"Час вийшов! Бали: "', '"Time is up! Points: "'],
+      ['# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК ВІДСТАНІ ===', '# === LEGO WeDo 2.0: MILO + DISTANCE SENSOR ==='],
+      ['# === LEGO WeDo 2.0: ТВАРИНА + ДАТЧИК НАХИЛУ ===', '# === LEGO WeDo 2.0: ANIMAL + TILT SENSOR ==='],
+      ['# === LEGO WeDo 2.0: АВТОМОБІЛЬ (ЦИКЛ + РЕВЕРС) ===', '# === LEGO WeDo 2.0: CAR (LOOP + REVERSE) ==='],
       // API reference examples (Docs tab)
       ['"Текст"', '"Text"'],
       ['"Думка"', '"Thought"'],
@@ -328,6 +377,9 @@ def catch_target():
       ['"Перемога!"', '"Победа!"'],
       ['# === ШВИДКИЙ КЛІКЕР (КЛОНИ + ТАЙМЕР) ===', '# === БЫСТРЫЙ КЛИКЕР (КЛОНЫ + ТАЙМЕР) ==='],
       ['"Час вийшов! Бали: "', '"Время вышло! Очки: "'],
+      ['# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК ВІДСТАНІ ===', '# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК РАССТОЯНИЯ ==='],
+      ['# === LEGO WeDo 2.0: ТВАРИНА + ДАТЧИК НАХИЛУ ===', '# === LEGO WeDo 2.0: ЖИВОТНОЕ + ДАТЧИК НАКЛОНА ==='],
+      ['# === LEGO WeDo 2.0: АВТОМОБІЛЬ (ЦИКЛ + РЕВЕРС) ===', '# === LEGO WeDo 2.0: АВТОМОБИЛЬ (ЦИКЛ + РЕВЕРС) ==='],
       // API reference examples (Docs tab)
       ['"Думка"', '"Мысль"'],
       ['"Питання"', '"Вопрос"']
@@ -360,6 +412,9 @@ def catch_target():
       ['"Перемога!"', '"Wygrana!"'],
       ['# === ШВИДКИЙ КЛІКЕР (КЛОНИ + ТАЙМЕР) ===', '# === SZYBKI KLIKER (KLONY + STOPER) ==='],
       ['"Час вийшов! Бали: "', '"Czas minął! Punkty: "'],
+      ['# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК ВІДСТАНІ ===', '# === LEGO WeDo 2.0: MILO + CZUJNIK ODLEGŁOŚCI ==='],
+      ['# === LEGO WeDo 2.0: ТВАРИНА + ДАТЧИК НАХИЛУ ===', '# === LEGO WeDo 2.0: ZWIERZĘ + CZUJNIK PRZECHYŁU ==='],
+      ['# === LEGO WeDo 2.0: АВТОМОБІЛЬ (ЦИКЛ + РЕВЕРС) ===', '# === LEGO WeDo 2.0: SAMOCHÓD (PĘTLA + WSTECZNY) ==='],
       // API reference examples (Docs tab)
       ['"Текст"', '"Tekst"'],
       ['"Думка"', '"Myśl"'],
@@ -394,6 +449,9 @@ def catch_target():
       ['"Перемога!"', '"승리!"'],
       ['# === ШВИДКИЙ КЛІКЕР (КЛОНИ + ТАЙМЕР) ===', '# === 스피드 클리커 (복제본 + 타이머) ==='],
       ['"Час вийшов! Бали: "', '"시간 종료! 점수: "'],
+      ['# === LEGO WeDo 2.0: МАЙЛО + ДАТЧИК ВІДСТАНІ ===', '# === LEGO WeDo 2.0: 마일로 + 거리 센서 ==='],
+      ['# === LEGO WeDo 2.0: ТВАРИНА + ДАТЧИК НАХИЛУ ===', '# === LEGO WeDo 2.0: 동물 + 기울기 센서 ==='],
+      ['# === LEGO WeDo 2.0: АВТОМОБІЛЬ (ЦИКЛ + РЕВЕРС) ===', '# === LEGO WeDo 2.0: 자동차 (반복 + 후진) ==='],
       // API reference examples (Docs tab)
       ['"Текст"', '"텍스트"'],
       ['"Думка"', '"생각"'],
@@ -890,7 +948,7 @@ def catch_target():
     const lines = String(code).split('\n');
     const kwRe = /\b(def|for|in|while|if|elif|else|pass|and|or|not|True|False|range|self)\b/g;
     const penRe = /\b(pen_clear|pen_stamp|pen_down|pen_up|set_pen_color|set_pen_param|change_pen_param|set_pen_size|change_pen_size)\b/g;
-    const apiRe = /\b(move|turn_right|turn_left|goto|goto_random|goto_mouse|glide|glide_to|set_x|set_y|change_x|change_y|point_in_direction|point_towards|if_on_edge_bounce|set_rotation_style|switch_backdrop|switch_backdrop_and_wait|next_backdrop|switch_costume|next_costume|say|think|show|hide|set_size|change_size|go_to_layer|change_layer|set_effect|change_effect|clear_effects|costume_number|costume_name|backdrop_number|backdrop_name|play_sound|play_sound_until_done|stop_all_sounds|set_volume|change_volume|volume|set_sound_effect|change_sound_effect|clear_sound_effects|wait|wait_until|stop|create_clone|delete_this_clone|ask|answer|reset_timer|timer|broadcast|broadcast_and_wait|x_position|y_position|direction|size|key_pressed|touching|touching_color|color_is_touching_color|distance_to|attribute_of|set_drag_mode|current_time|days_since_2000|username|loudness|mouse_x|mouse_y|mouse_down|random|join|letter_of|length_of|len|contains|round_num|round|math_op|abs|sqrt|sin|cos|tan|asin|acos|atan|ln|log|exp|pow10|floor|ceil|ceiling|list_add|list_delete|list_clear|list_insert|list_replace|list_item|list_length|list_contains|list_index_of|show_variable|hide_variable|show_list|hide_list|local_list|local_list_add|local_list_delete|local_list_clear|local_list_insert|local_list_replace|local_list_item|local_list_length|local_list_contains|local_list_index_of|play_drum|rest|play_note|set_instrument|set_tempo|change_tempo|tempo|speak|set_voice|set_language|translate|language)\b/g;
+    const apiRe = /\b(move|turn_right|turn_left|goto|goto_random|goto_mouse|glide|glide_to|set_x|set_y|change_x|change_y|point_in_direction|point_towards|if_on_edge_bounce|set_rotation_style|switch_backdrop|switch_backdrop_and_wait|next_backdrop|switch_costume|next_costume|say|think|show|hide|set_size|change_size|go_to_layer|change_layer|set_effect|change_effect|clear_effects|costume_number|costume_name|backdrop_number|backdrop_name|play_sound|play_sound_until_done|stop_all_sounds|set_volume|change_volume|volume|set_sound_effect|change_sound_effect|clear_sound_effects|wait|wait_until|stop|create_clone|delete_this_clone|ask|answer|reset_timer|timer|broadcast|broadcast_and_wait|x_position|y_position|direction|size|key_pressed|touching|touching_color|color_is_touching_color|distance_to|attribute_of|set_drag_mode|current_time|days_since_2000|username|loudness|mouse_x|mouse_y|mouse_down|random|join|letter_of|length_of|len|contains|round_num|round|math_op|abs|sqrt|sin|cos|tan|asin|acos|atan|ln|log|exp|pow10|floor|ceil|ceiling|list_add|list_delete|list_clear|list_insert|list_replace|list_item|list_length|list_contains|list_index_of|show_variable|hide_variable|show_list|hide_list|local_list|local_list_add|local_list_delete|local_list_clear|local_list_insert|local_list_replace|local_list_item|local_list_length|local_list_contains|local_list_index_of|play_drum|rest|play_note|set_instrument|set_tempo|change_tempo|tempo|speak|set_voice|set_language|translate|language|wedo_motor_on_for|wedo_motor_on|wedo_motor_off|wedo_set_motor_power|wedo_set_motor_direction|wedo_set_light_color|wedo_distance|wedo_tilted|wedo_tilt_angle|video_on|video_toggle|set_video_transparency|microbit_display|microbit_display_text|microbit_clear_display|microbit_button_pressed|microbit_tilted|microbit_tilt_angle|ev3_motor_clockwise|ev3_motor_counter_clockwise|ev3_set_motor_power|ev3_motor_position|ev3_button_pressed|ev3_distance|ev3_brightness|ev3_beep|boost_motor_on_for|boost_motor_on_for_rotation|boost_motor_on|boost_motor_off|boost_set_motor_speed|boost_set_motor_direction|boost_set_light_color|boost_motor_position|boost_seeing_color|boost_tilt_angle|gdx_force|gdx_acceleration|gdx_spin_speed|gdx_tilted|gdx_tilt_angle|gdx_falling)\b/g;
 
     return lines
       .map((line) => {
@@ -2317,9 +2375,12 @@ def catch_target():
     const canvas = document.createElement('div');
     canvas.className = 'blocks-canvas';
 
+    const WEDO_ICON_HTML = '<span class="sc-ext-badge" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="7" width="14" height="9" rx="1.8" fill="rgba(255,255,255,0.22)"/><rect x="5.5" y="4.5" width="3" height="2.5" rx="0.6" fill="currentColor" stroke="none"/><rect x="11.5" y="4.5" width="3" height="2.5" rx="0.6" fill="currentColor" stroke="none"/><circle cx="10" cy="11.5" r="2" fill="currentColor" stroke="none"/></svg></span>';
+
     function makeBlockContent(info) {
       const lineBadge = info.line ? i18nT('line_badge', { line: info.line, opcode: info.opcode }) : info.opcode;
-      return `<span class="sc-label">${formatBlockLabelHtml(info.label)}</span><span class="block-meta">${escapeHtml(lineBadge)}</span>`;
+      const extIcon = info.category === 'wedo2' ? WEDO_ICON_HTML : '';
+      return `${extIcon}<span class="sc-label">${formatBlockLabelHtml(info.label)}</span><span class="block-meta">${escapeHtml(lineBadge)}</span>`;
     }
 
     function bindJump(el, info) {
@@ -2611,7 +2672,7 @@ def catch_target():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.12.0';
+  const DECOMPILER_VERSION = '1.13.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -3519,7 +3580,9 @@ def catch_target():
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'pyscratch_project.sb3';
+        const rawName = urlParams ? urlParams.get('name') : null;
+        const safeName = rawName ? rawName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+        a.download = safeName ? `${safeName}.sb3` : 'pyscratch_project.sb3';
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         projectDirty = false;
@@ -3570,7 +3633,16 @@ def catch_target():
     };
   }
 
-  if (urlParams && (urlParams.get('autorun') === '1' || urlParams.get('autorun') === 'true') && !codeDecodeError) {
-    if (btnRun) btnRun.click();
+  if (urlParams && !codeDecodeError) {
+    const tabParam = urlParams.get('tab');
+    if (tabParam && typeof PyScratchLayout !== 'undefined' && typeof PyScratchLayout.showTab === 'function') {
+      PyScratchLayout.showTab(tabParam);
+    }
+    if (urlParams.get('autorun') === '1' || urlParams.get('autorun') === 'true') {
+      if (btnRun) btnRun.click();
+    }
+    if ((urlParams.get('dl') === '1' || urlParams.get('dl') === 'true') && loadedFromCodeParam && btnSave) {
+      setTimeout(() => btnSave.click(), 80);
+    }
   }
 })();

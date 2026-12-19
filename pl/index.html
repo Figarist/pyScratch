@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.12.0" />
+  <link rel="stylesheet" href="../style.css?v=1.13.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch wymaga JavaScript. Włącz JavaScript w ustawieniach przeglądarki i odśwież stronę.</div></noscript>
@@ -248,6 +248,10 @@
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="pong" data-i18n="snip_pong">Pong (Gra)</button>
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="maze" data-i18n="snip_maze">Labirynt (Gra)</button>
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="clicker" data-i18n="snip_clicker">Kliker (Gra)</button>
+          <div class="menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_milo" data-i18n="snip_wedo_milo">WeDo 2.0: Milo (Czujnik)</button>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_animal" data-i18n="snip_wedo_animal">WeDo 2.0: Zwierzę (Przechył)</button>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_car" data-i18n="snip_wedo_car">WeDo 2.0: Auto (Pętla)</button>
             </div>
           </div>
         </div>
@@ -659,6 +663,7 @@
       <h2 id="roadmap">Historia aktualizacji i mapa drogowa</h2>
       <h3>Już dodano</h3>
       <ul>
+        <li><strong>v1.13.0</strong> — 3 gotowe szablony <strong>LEGO WeDo 2.0</strong> (Milo, Zwierzę, Auto), podświetlanie składni wszystkich rozszerzeń sprzętowych, kompaktowa ikona WeDo 2.0 na blokach w stylu Scratch 3.0 oraz parametry URL <code>?tab=blocks</code>, <code>?dl=1</code> i <code>?name=</code> do integracji z katalogiem i blogiem.</li>
         <li><strong>v1.12.0</strong> — przycisk <strong>Nowy projekt</strong> (w menu Plik i na pasku zakładek), wierna semantyka <strong>Stop / Zielona flaga</strong> 1:1 ze Scratch 3.0, normalizacja kierunku do <code>(-180, 180]</code>, synchronizacja miniatury Sceny, odświeżona grafika wektorowa i pełne mini-projekty szablonów, poprawka SVG <code>viewBox</code> oraz dopracowanie palety.</li>
         <li><strong>v1.11.0</strong> — przeprojektowanie UX/UI 1:1 w stylu Scratch 3.0: biblioteka rozszerzeń <strong>+</strong> z autowykrywaniem, poprawiony panel duszków i większe przyciski sceny, wizualna przeglądarka <strong>Kostiumów i Dźwięków</strong> (miniatury, szachownica, krzyżyk środka, fala Canvas) oraz autentyczne kompaktowe <strong>Bloki Scratch 3.0</strong> z blokami C i pigułkami parametrów.</li>
         <li><strong>v1.10.0</strong> — pełny <strong>Menedżer zasobów</strong> (usuwanie, odsłuch dźwięków oraz zmiana kolejności kostiumów, teł i dźwięków z bezpiecznym czyszczeniem współdzielonych plików) oraz offline <strong>Autouzupełnianie / IntelliSense</strong> w edytorze kodu (polecenia, dekoratory <code>@when_*</code>, podpowiedzi w 5 językach, zmienne, listy i własne bloki <code>def</code>).</li>
@@ -735,19 +740,19 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-pl.js?v=1.12.0"></script>
+  <script defer src="../js/default-lang-pl.js?v=1.13.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.12.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.12.0"></script>
-  <script defer src="../js/compiler.js?v=1.12.0"></script>
-  <script defer src="../js/decompiler.js?v=1.12.0"></script>
-  <script defer src="../js/preview.js?v=1.12.0"></script>
-  <script defer src="../js/i18n.js?v=1.12.0"></script>
-  <script defer src="../js/inspector.js?v=1.12.0"></script>
-  <script defer src="../js/layout.js?v=1.12.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.12.0"></script>
-  <script defer src="../js/app.js?v=1.12.0"></script>
-  <script defer src="../js/snow.js?v=1.12.0"></script>
+  <script defer src="../js/messages.js?v=1.13.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.13.0"></script>
+  <script defer src="../js/compiler.js?v=1.13.0"></script>
+  <script defer src="../js/decompiler.js?v=1.13.0"></script>
+  <script defer src="../js/preview.js?v=1.13.0"></script>
+  <script defer src="../js/i18n.js?v=1.13.0"></script>
+  <script defer src="../js/inspector.js?v=1.13.0"></script>
+  <script defer src="../js/layout.js?v=1.13.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.13.0"></script>
+  <script defer src="../js/app.js?v=1.13.0"></script>
+  <script defer src="../js/snow.js?v=1.13.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

@@ -172,7 +172,7 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="../site.webmanifest" />
-  <link rel="stylesheet" href="../style.css?v=1.12.0" />
+  <link rel="stylesheet" href="../style.css?v=1.13.0" />
 </head>
 <body>
   <noscript><div class="noscript-msg">pyScratch를 사용하려면 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 활성화한 후 페이지를 새로고침하세요.</div></noscript>
@@ -248,6 +248,10 @@
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="pong" data-i18n="snip_pong">핑퐁 (게임)</button>
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="maze" data-i18n="snip_maze">미로 (게임)</button>
           <button type="button" role="menuitem" class="snippet-btn" data-snippet="clicker" data-i18n="snip_clicker">클리커 (게임)</button>
+          <div class="menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_milo" data-i18n="snip_wedo_milo">WeDo 2.0: 마일로 (센서)</button>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_animal" data-i18n="snip_wedo_animal">WeDo 2.0: 동물 (기울기)</button>
+          <button type="button" role="menuitem" class="snippet-btn" data-snippet="wedo_car" data-i18n="snip_wedo_car">WeDo 2.0: 자동차 (반복)</button>
             </div>
           </div>
         </div>
@@ -659,6 +663,7 @@
       <h2 id="roadmap">업데이트 기록 및 로드맵</h2>
       <h3>이미 적용된 기능</h3>
       <ul>
+        <li><strong>v1.13.0</strong> — <strong>LEGO WeDo 2.0</strong> 템플릿 3종(마일로, 동물, 자동차), 모든 하드웨어 확장 함수 구문 강조, Scratch 3.0 스타일 WeDo 2.0 블록 아이콘 배지, 카탈로그 및 블로그 연동을 위한 <code>?tab=blocks</code>·<code>?dl=1</code>·<code>?name=</code> URL 파라미터 지원.</li>
         <li><strong>v1.12.0</strong> — <strong>새 프로젝트</strong> 버튼(파일 메뉴 및 탭 바), Scratch 3.0과 1:1 동일한 <strong>정지 / 초록 깃발</strong> 동작, 방향 각도 <code>(-180, 180]</code> 정규화, 무대 썸네일 실시간 동기화, 벡터 마스코트·배경 및 미니 프로젝트 템플릿 리디자인, SVG <code>viewBox</code> 보정 및 팔레트 UI 개선.</li>
         <li><strong>v1.11.0</strong> — Scratch 3.0 1:1 UX/UI 개편: 자동 감지 <strong>+</strong> 확장 기능 라이브러리, 스프라이트 패널 및 무대 버튼 개선, <strong>모양·소리</strong> 시각 뷰어(썸네일, 체크무늬, 중심 십자선, Canvas 파형), C-블록과 입력 알약이 적용된 <strong>Scratch 3.0 블록</strong> 뷰.</li>
         <li><strong>v1.10.0</strong> — <strong>에셋 관리자</strong>(모양·배경·소리 삭제, 오디오 미리듣기, 순서 변경 및 공유 에셋 안전 정리)와 오프라인 <strong>코드 자동 완성 / IntelliSense</strong>(명령어, <code>@when_*</code> 데코레이터, 5개 언어 설명, 변수·리스트·사용자 <code>def</code> 블록) 지원.</li>
@@ -735,19 +740,19 @@
     </div>
   </div>
 
-  <script defer src="../js/default-lang-ko.js?v=1.12.0"></script>
+  <script defer src="../js/default-lang-ko.js?v=1.13.0"></script>
   <script defer src="../vendor/jszip.min.js"></script>
-  <script defer src="../js/messages.js?v=1.12.0"></script>
-  <script defer src="../js/sb3Bridge.js?v=1.12.0"></script>
-  <script defer src="../js/compiler.js?v=1.12.0"></script>
-  <script defer src="../js/decompiler.js?v=1.12.0"></script>
-  <script defer src="../js/preview.js?v=1.12.0"></script>
-  <script defer src="../js/i18n.js?v=1.12.0"></script>
-  <script defer src="../js/inspector.js?v=1.12.0"></script>
-  <script defer src="../js/layout.js?v=1.12.0"></script>
-  <script defer src="../js/autocomplete.js?v=1.12.0"></script>
-  <script defer src="../js/app.js?v=1.12.0"></script>
-  <script defer src="../js/snow.js?v=1.12.0"></script>
+  <script defer src="../js/messages.js?v=1.13.0"></script>
+  <script defer src="../js/sb3Bridge.js?v=1.13.0"></script>
+  <script defer src="../js/compiler.js?v=1.13.0"></script>
+  <script defer src="../js/decompiler.js?v=1.13.0"></script>
+  <script defer src="../js/preview.js?v=1.13.0"></script>
+  <script defer src="../js/i18n.js?v=1.13.0"></script>
+  <script defer src="../js/inspector.js?v=1.13.0"></script>
+  <script defer src="../js/layout.js?v=1.13.0"></script>
+  <script defer src="../js/autocomplete.js?v=1.13.0"></script>
+  <script defer src="../js/app.js?v=1.13.0"></script>
+  <script defer src="../js/snow.js?v=1.13.0"></script>
   <script data-goatcounter="/m/e" async src="/m/v1.js"></script>
 </body>
 </html>

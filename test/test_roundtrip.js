@@ -3557,7 +3557,7 @@ def h_gdx():
 
     // 24.4 createBlankProject() & 5-HTML #btn-new-project* contract
     const blank = Sb3Bridge.createBlankProject();
-    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.12.0');
+    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.13.0');
     assert.strictEqual(blank.projectJson.targets[0].costumes[0].name, 'backdrop1');
     assert.strictEqual(blank.projectJson.targets[1].name, 'Sprite1');
     assert.strictEqual(blank.projectJson.targets[1].costumes.length, 2);
