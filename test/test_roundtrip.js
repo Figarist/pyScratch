@@ -3557,7 +3557,7 @@ def h_gdx():
 
     // 24.4 createBlankProject() & 5-HTML #btn-new-project* contract
     const blank = Sb3Bridge.createBlankProject();
-    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.13.1');
+    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.14.0');
     assert.strictEqual(blank.projectJson.targets[0].costumes[0].name, 'backdrop1');
     assert.strictEqual(blank.projectJson.targets[1].name, 'Sprite1');
     assert.strictEqual(blank.projectJson.targets[1].costumes.length, 2);
@@ -3600,7 +3600,133 @@ def h_gdx():
     assert(cssSrc2.includes('.btn-new-proj') && cssSrc2.includes('white-space: nowrap;'), 'style.css must style .btn-new-proj and single-line .palette-chip');
   }
 
-  console.log('ALL 24 TEST SUITES PASSED SUCCESSFULLY!');
+  console.log('--- 25. Testing v1.14.0 Official 353 Scratch 3.0 Sounds Registry, Autocomplete, Synth & .sb3 WAV Packaging ---');
+  {
+    const ScratchSounds = require('../js/scratchSounds.js');
+    const Autocomplete = require('../js/autocomplete.js');
+    const Sb3Bridge = require('../js/sb3Bridge.js');
+
+    // 25.1 353 official sounds loaded & lookup APIs
+    assert(Array.isArray(ScratchSounds.SCRATCH_SOUNDS), 'SCRATCH_SOUNDS must be an array');
+    assert.strictEqual(ScratchSounds.SCRATCH_SOUNDS.length, 353, 'SCRATCH_SOUNDS must contain all 353 official Scratch 3.0 sounds');
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('Car Horn'), true);
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('Space Flyby'), true);
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('Computer Beep2'), true);
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('Alien Creak1'), true);
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('Zoop'), true);
+    assert.strictEqual(ScratchSounds.isOfficialScratchSound('NotARealScratchSound'), false);
+    assert.strictEqual(ScratchSounds.getSoundSynthProfile('Car Horn'), 'vehicle');
+    assert.strictEqual(ScratchSounds.getSoundSynthProfile('Space Flyby'), 'space');
+
+    // All 8 synth profiles generate valid deterministic RIFF/WAVE PCM mono 16-bit 22050 Hz < 20 KB
+    for (const profile of ScratchSounds.SYNTH_PROFILES) {
+      const wav1 = ScratchSounds.generateProceduralWav(profile);
+      const wav2 = ScratchSounds.generateProceduralWav(profile);
+      assert(wav1 instanceof Uint8Array, `WAV for ${profile} must be Uint8Array`);
+      assert(wav1.length > 44 && wav1.length < 20480, `WAV for ${profile} must be <20 KB (got ${wav1.length})`);
+      assert.strictEqual(String.fromCharCode(wav1[0], wav1[1], wav1[2], wav1[3]), 'RIFF', `WAV for ${profile} must start with RIFF`);
+      assert.strictEqual(String.fromCharCode(wav1[8], wav1[9], wav1[10], wav1[11]), 'WAVE', `WAV for ${profile} must contain WAVE`);
+      const dv = new DataView(wav1.buffer, wav1.byteOffset, wav1.byteLength);
+      assert.strictEqual(dv.getUint16(20, true), 1, 'PCM format = 1');
+      assert.strictEqual(dv.getUint16(22, true), 1, 'Mono channels = 1');
+      assert.strictEqual(dv.getUint32(24, true), 22050, 'Sample rate = 22050 Hz');
+      assert.strictEqual(dv.getUint16(34, true), 16, 'Bits per sample = 16');
+      assert.strictEqual(Sb3Bridge.md5(wav1), Sb3Bridge.md5(wav2), `WAV for ${profile} must be deterministic`);
+    }
+
+    // 25.2 Round-trip compile -> decompile with WeDo 2.0 + official Scratch 3.0 sound names (spaces & digits)
+    const wedoSoundSrc = `@when_flag_clicked
+def main():
+    wedo_set_light_color(50)
+    play_sound("Car Horn")
+    wedo_motor_on_for("motor", 1)
+    play_sound_until_done("Space Flyby")
+    play_sound("Computer Beep2")
+    play_sound("Alien Creak1")
+    play_sound_until_done("Zoop")
+`;
+    const proj25 = createDefaultProject();
+    const stage25 = proj25.projectJson.targets[0];
+    const sprite25 = proj25.projectJson.targets[1];
+    // Preserve a custom uploaded sound on Sprite1 to verify it stays untouched
+    const customBytes = ScratchSounds.generateProceduralWav('note');
+    const customSound = Sb3Bridge.addSoundAsset(proj25.projectJson, proj25.assetsMap, 1, 'MyCustomSound', 'wav', customBytes);
+    const customMd5ext = customSound.md5ext;
+
+    const compiled25 = compileToScratch(wedoSoundSrc, sprite25, stage25, proj25.projectJson);
+    assert(Array.isArray(compiled25.referencedSounds), 'compileToScratch must return referencedSounds array');
+    for (const expectedName of ['Car Horn', 'Space Flyby', 'Computer Beep2', 'Alien Creak1', 'Zoop']) {
+      assert(compiled25.referencedSounds.includes(expectedName), `referencedSounds must include ${expectedName}`);
+    }
+    const decompiled25 = decompileTarget(sprite25, stage25);
+    assert(decompiled25.includes('play_sound("Car Horn")'), 'Must round-trip Car Horn');
+    assert(decompiled25.includes('play_sound_until_done("Space Flyby")'), 'Must round-trip Space Flyby');
+    assert(decompiled25.includes('play_sound("Computer Beep2")'), 'Must round-trip Computer Beep2');
+    assert(decompiled25.includes('play_sound("Alien Creak1")'), 'Must round-trip Alien Creak1');
+    assert(decompiled25.includes('play_sound_until_done("Zoop")'), 'Must round-trip Zoop');
+
+    // 25.3 .sb3 ZIP packaging auto-registers missing sounds with valid RIFF/WAVE matching md5ext
+    const sb3Bytes25 = await saveSb3(proj25.projectJson, proj25.assetsMap, 'uint8array');
+    const reloaded25 = await loadSb3(sb3Bytes25);
+    const reloadedSprite25 = reloaded25.projectJson.targets[1];
+    const soundMap25 = new Map(reloadedSprite25.sounds.map((s) => [s.name, s]));
+    assert(soundMap25.has('MyCustomSound'), 'Existing custom sound must be preserved');
+    assert.strictEqual(soundMap25.get('MyCustomSound').md5ext, customMd5ext, 'Custom sound md5ext must remain untouched');
+
+    for (const sName of ['Car Horn', 'Space Flyby', 'Computer Beep2', 'Alien Creak1', 'Zoop']) {
+      const entry = soundMap25.get(sName);
+      assert(entry, `Exported .sb3 Sprite1.sounds must include ${sName}`);
+      assert.strictEqual(entry.dataFormat, 'wav');
+      assert.strictEqual(entry.rate, 22050);
+      assert(entry.sampleCount > 0, `${sName} must have positive sampleCount`);
+      const rawWav = reloaded25.assetsMap.get(entry.md5ext);
+      assert(rawWav && rawWav.length > 44, `.sb3 ZIP must contain binary asset ${entry.md5ext} for ${sName}`);
+      assert.strictEqual(String.fromCharCode(rawWav[0], rawWav[1], rawWav[2], rawWav[3]), 'RIFF');
+      assert.strictEqual(String.fromCharCode(rawWav[8], rawWav[9], rawWav[10], rawWav[11]), 'WAVE');
+      assert.strictEqual(Sb3Bridge.md5(rawWav), entry.assetId, `${sName} assetId must match MD5 of WAV bytes`);
+      assert.strictEqual(entry.md5ext, `${entry.assetId}.wav`, `${sName} md5ext must match assetId.wav`);
+    }
+
+    // 25.4 Headless StagePreview executes official sounds without throwing
+    const sim25 = new StagePreview({ width: 480, height: 360, getContext: () => mockCtx });
+    await sim25.runAst(parse(tokenize(`@when_flag_clicked
+def main():
+    play_sound("Car Horn")
+    play_sound_until_done("Space Flyby")
+    play_sound_until_done("Zoop")
+    done_flag = 1
+`)));
+    assert.strictEqual(sim25.vars.done_flag, 1, 'Headless StagePreview must complete script with official sounds');
+    sim25.reset();
+
+    // 25.5 Autocomplete suggests all 353 official Scratch 3.0 sounds inside play_sound / play_sound_until_done
+    const acCat25 = Autocomplete.buildCatalog({ source: wedoSoundSrc, projectSounds: ['pop', 'MyCustomSound'] });
+    const ctxCar = Autocomplete.getCompletionContext('    play_sound("Car', 19, false);
+    assert(ctxCar && ctxCar.isSoundString === true && ctxCar.prefix === 'Car', 'Must detect sound string context for play_sound');
+    const carHits = Autocomplete.filterSuggestions(acCat25, ctxCar, 12);
+    assert(carHits.some((it) => it.label === 'Car Horn'), 'Car prefix must suggest Car Horn');
+
+    const ctxUntil = Autocomplete.getCompletionContext('    play_sound_until_done("Beep', 31, false);
+    assert(ctxUntil && ctxUntil.isSoundString === true && ctxUntil.prefix === 'Beep', 'Must detect sound string context for play_sound_until_done');
+    const beepHits = Autocomplete.filterSuggestions(acCat25, ctxUntil, 12);
+    assert(beepHits.some((it) => it.label === 'Computer Beep2'), 'Beep substring must suggest Computer Beep2');
+
+    // Normal code completion must NOT include sound items
+    const ctxNormal = Autocomplete.getCompletionContext('    Car', 7, false);
+    const normalHits = Autocomplete.filterSuggestions(acCat25, ctxNormal, 12);
+    assert(!normalHits.some((it) => it.kind === 'sound'), 'Normal code completion must not leak sound names');
+
+    // 25.6 All 5 HTML entry points include scratchSounds.js before sb3Bridge.js
+    const pkgVer25 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+    for (const rel of ['index.html', 'en/index.html', 'pl/index.html', 'ru/index.html', 'ko/index.html']) {
+      const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+      const ssIdx = html.indexOf(`scratchSounds.js?v=${pkgVer25}`);
+      const sbIdx = html.indexOf(`sb3Bridge.js?v=${pkgVer25}`);
+      assert(ssIdx > 0 && sbIdx > ssIdx, `${rel} must load scratchSounds.js?v=${pkgVer25} before sb3Bridge.js`);
+    }
+  }
+
+  console.log('ALL 25 TEST SUITES PASSED SUCCESSFULLY!');
 }
 
 runAllTests().catch((err) => {

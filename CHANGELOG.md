@@ -5,6 +5,16 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.14.0] - 2026-12-20
+
+### Added
+- **Official 353 Scratch 3.0 Sound Registry & Procedural WAV Packaging (`js/scratchSounds.js`, `js/compiler.js`, `js/sb3Bridge.js`, `js/preview.js`, `js/autocomplete.js`, `js/app.js`, `js/i18n.js`, `style.css`, 5 HTML files)**:
+  - Added zero-dependency `js/scratchSounds.js` (~20 KB) bundling all 353 verified official Scratch 3.0 sound names, category tags, 8 thematic synth profiles (`animal`, `vehicle`, `space`, `percussion`, `alarm`, `note`, `effect`, `sport`), `isOfficialScratchSound(name)`, `getSoundSynthProfile(name)`, and deterministic RIFF/WAVE PCM mono 16-bit 22050 Hz `generateProceduralWav(profile)` (<20 KB per profile).
+  - Updated `js/compiler.js` (`compileToScratch` collects `referencedSounds`) and `js/sb3Bridge.js` (`ensureReferencedSoundAssets` called automatically in `saveSb3`) so any sound referenced by `play_sound(...)` / `play_sound_until_done(...)` that is missing from `target.sounds` is auto-registered with a valid deterministic `.wav` asset and MD5 `assetId`/`md5ext` (deduplicated per archive; existing custom/uploaded sounds preserved untouched).
+  - Upgraded `StagePreview.playSynthSound()` in `js/preview.js` with thematic 8-profile Web Audio synthesis (respecting volume, pitch, and pan effects, and guarded cleanly for headless Node tests).
+  - Extended `js/autocomplete.js` (+ `ac_kind_sound` across all 5 locales in `js/i18n.js` and `.ac-kind-sound` styling in `style.css`) to suggest all 353 official Scratch 3.0 sounds and current sprite sounds inside `play_sound("...")` and `play_sound_until_done("...")` string literals by prefix or substring.
+  - Added **Suite 25** in `test/test_roundtrip.js`, updated `docs/DSL_REFERENCE.md`, and completed 4-way version sync (`v1.14.0`) across `package.json`, `js/sb3Bridge.js`, `js/app.js`, and all 5 HTML entry points.
+
 ## [1.12.0] - 2026-11-29
 
 ### Added

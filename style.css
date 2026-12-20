@@ -2892,6 +2892,7 @@ body.stage-small .info-row {
 .ac-kind-local { background: #E8F4FF; color: #245FA8; }
 .ac-kind-list { background: #FFE8DB; color: #B84000; }
 .ac-kind-proc { background: #FFE6EB; color: #C21F40; }
+.ac-kind-sound { background: #F8E6F8; color: #993399; }
 
 .ac-doc {
   font-size: 11px;

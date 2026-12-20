@@ -1067,6 +1067,7 @@
     let activeProcedureParams = null; // Set of param names when compiling inside a ProcDef
     let activeProcedureBoolParams = null; // subset of activeProcedureParams declared as `name: bool`
     let usesPen = false;
+    const referencedSounds = new Set();
 
     const globalHost = stageTarget || target;
     const prevOwned = target._pyCompiledOwned || {
@@ -2424,12 +2425,16 @@
           blocks[id].opcode = 'looks_hide';
           return id;
         case 'play_sound':
+          if (!a[0]) referencedSounds.add('pop');
+          else if (a[0].type === 'String' && a[0].value) referencedSounds.add(String(a[0].value));
           blocks[id].opcode = 'sound_play';
           blocks[id].inputs = {
             SOUND_MENU: compileMenuOrExpr(a[0], 'sound_sounds_menu', 'SOUND_MENU', 'pop', id)
           };
           return id;
         case 'play_sound_until_done':
+          if (!a[0]) referencedSounds.add('pop');
+          else if (a[0].type === 'String' && a[0].value) referencedSounds.add(String(a[0].value));
           blocks[id].opcode = 'sound_playuntildone';
           blocks[id].inputs = {
             SOUND_MENU: compileMenuOrExpr(a[0], 'sound_sounds_menu', 'SOUND_MENU', 'pop', id)
@@ -3343,7 +3348,7 @@
       }
     }
 
-    return { blocks, usesPen, ast };
+    return { blocks, usesPen, ast, referencedSounds: Array.from(referencedSounds) };
   }
 
   const api = { compileToScratch, CompileError, tokenize, parse };

@@ -1380,44 +1380,141 @@
       });
     }
 
+    _resolveSoundSynthProfile(soundName) {
+      const ss =
+        (typeof ScratchSounds !== 'undefined' && ScratchSounds) ||
+        (typeof globalThis !== 'undefined' && globalThis.ScratchSounds) ||
+        (typeof module !== 'undefined' && module.exports && typeof require === 'function'
+          ? (() => { try { return require('./scratchSounds.js'); } catch (_) { return null; } })()
+          : null);
+      if (ss && typeof ss.getSoundSynthProfile === 'function') {
+        return ss.getSoundSynthProfile(soundName);
+      }
+      const low = String(soundName || '').toLowerCase();
+      if (/(laser|space|alien|robot|teleport|computer)/.test(low)) return 'space';
+      if (/(car|horn|engine|motor|train|siren)/.test(low)) return 'vehicle';
+      if (/(meow|bark|dog|cat|bird|duck|owl|cow|frog|roar|chirp)/.test(low)) return 'animal';
+      if (/(drum|snare|cymbal|clap|bongo|beat)/.test(low)) return 'percussion';
+      if (/(alarm|alert|bell|buzzer|beep|ring|chime)/.test(low)) return 'alarm';
+      if (/(whistle|cheer|referee|goal|sport|bounce)/.test(low)) return 'sport';
+      if (/(piano|guitar|bass|sax|trumpet|note|chord)/.test(low)) return 'note';
+      return 'effect';
+    }
+
     playSynthSound(soundName, actor = this.sprite) {
       if (this.muted) return Promise.resolve();
       try {
         const ctx = this._getAudioContext();
-        if (!ctx) return Promise.resolve();
+        if (!ctx || typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') {
+          return Promise.resolve();
+        }
 
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const profile = this._resolveSoundSynthProfile(soundName);
         const now = ctx.currentTime || 0;
-        const isLaser = String(soundName).toLowerCase().includes('laser');
         const pitch = actor && actor.soundEffects ? Number(actor.soundEffects.pitch) || 0 : 0;
         const pitchMult = Math.max(0.05, Math.pow(2, pitch / 120));
         const vol = actor && actor.volume !== undefined ? Math.max(0, Math.min(1, actor.volume / 100)) : 1;
-        const dur = isLaser ? 0.14 : 0.1;
+        const pan = actor && actor.soundEffects ? Number(actor.soundEffects.pan) || 0 : 0;
 
-        osc.type = isLaser ? 'sawtooth' : 'sine';
-        osc.frequency.setValueAtTime((isLaser ? 880 : 523.25) * pitchMult, now);
-        if (isLaser) {
-          osc.frequency.exponentialRampToValueAtTime(220 * pitchMult, now + dur);
+        const gain = ctx.createGain();
+        let panner = null;
+        if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+          panner = ctx.createStereoPanner();
+          if (panner.pan) panner.pan.value = Math.max(-1, Math.min(1, pan / 100));
+          gain.connect(panner);
+          panner.connect(ctx.destination);
         } else {
-          osc.frequency.exponentialRampToValueAtTime(659.25 * pitchMult, now + 0.09);
+          gain.connect(ctx.destination);
         }
 
-        gain.gain.setValueAtTime(0.15 * vol, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        const osc = ctx.createOscillator();
+        let osc2 = null;
+        let dur = 0.22;
+
+        if (profile === 'animal') {
+          dur = 0.26;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(420 * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(680 * pitchMult, now + 0.11);
+          osc.frequency.exponentialRampToValueAtTime(340 * pitchMult, now + dur);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18 * vol, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'vehicle') {
+          dur = 0.30;
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340 * pitchMult, now);
+          osc2 = ctx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(428 * pitchMult, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.14 * vol, now + 0.015);
+          gain.gain.setValueAtTime(0.14 * vol, now + dur - 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'space') {
+          dur = 0.28;
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(1040 * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(220 * pitchMult, now + dur);
+          gain.gain.setValueAtTime(0.16 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'percussion') {
+          dur = 0.18;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190 * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(52 * pitchMult, now + 0.12);
+          gain.gain.setValueAtTime(0.24 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'alarm') {
+          dur = 0.28;
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880 * pitchMult, now);
+          osc.frequency.setValueAtTime(1174.66 * pitchMult, now + 0.14);
+          gain.gain.setValueAtTime(0.12 * vol, now);
+          gain.gain.setValueAtTime(0.001, now + 0.12);
+          gain.gain.setValueAtTime(0.12 * vol, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'note') {
+          dur = 0.26;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25 * pitchMult, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.18 * vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else if (profile === 'sport') {
+          dur = 0.24;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(2250 * pitchMult, now);
+          osc.frequency.linearRampToValueAtTime(2550 * pitchMult, now + 0.11);
+          osc.frequency.linearRampToValueAtTime(2300 * pitchMult, now + dur);
+          gain.gain.setValueAtTime(0.13 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        } else {
+          dur = 0.20;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480 * pitchMult, now);
+          osc.frequency.exponentialRampToValueAtTime(760 * pitchMult, now + 0.09);
+          osc.frequency.exponentialRampToValueAtTime(520 * pitchMult, now + dur);
+          gain.gain.setValueAtTime(0.16 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        }
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        if (osc2) osc2.connect(gain);
 
         this._activeAudioNodes.add(osc);
+        if (osc2) this._activeAudioNodes.add(osc2);
         return new Promise((resolve) => {
           let settled = false;
           const done = () => {
             if (settled) return;
             settled = true;
             this._activeAudioNodes.delete(osc);
+            if (osc2) this._activeAudioNodes.delete(osc2);
             try { osc.disconnect(); } catch (_) {}
+            if (osc2) { try { osc2.disconnect(); } catch (_) {} }
             try { gain.disconnect(); } catch (_) {}
+            if (panner) { try { panner.disconnect(); } catch (_) {} }
             resolve();
           };
           osc._resolveEnded = done;
@@ -1426,6 +1523,10 @@
           if (fallbackTimer && typeof fallbackTimer.unref === 'function') fallbackTimer.unref();
           osc.start(now);
           osc.stop(now + dur + 0.01);
+          if (osc2) {
+            osc2.start(now);
+            osc2.stop(now + dur + 0.01);
+          }
         });
       } catch (_) {
         return Promise.resolve();

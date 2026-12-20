@@ -342,7 +342,7 @@
         meta: {
           semver: '3.0.0',
           vm: '2.3.0',
-          agent: 'pyScratch-1.13.1'
+          agent: 'pyScratch-1.14.0'
         }
       },
       assetsMap
@@ -993,10 +993,82 @@
     return { projectJson, assetsMap };
   }
 
+  function getScratchSounds() {
+    if (global.ScratchSounds) return global.ScratchSounds;
+    if (typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+      try { return require('./scratchSounds.js'); } catch (_) { return null; }
+    }
+    return null;
+  }
+
+  /**
+   * Ensures every sound name referenced by sound_sounds_menu blocks exists in target.sounds
+   * and has a valid deterministic PCM WAV entry in assetsMap (deduplicated per archive).
+   * Existing/custom sounds on a target are preserved untouched.
+   */
+  function ensureReferencedSoundAssets(projectJson, assetsMap) {
+    if (!projectJson || !Array.isArray(projectJson.targets)) return 0;
+    const ss = getScratchSounds();
+    let added = 0;
+
+    for (const target of projectJson.targets) {
+      if (!target || !target.blocks) continue;
+      const referenced = new Set();
+      for (const b of Object.values(target.blocks)) {
+        if (!b || Array.isArray(b) || b.opcode !== 'sound_sounds_menu' || !b.fields) continue;
+        const field = b.fields.SOUND_MENU;
+        if (Array.isArray(field) && typeof field[0] === 'string' && field[0].trim() !== '') {
+          referenced.add(field[0]);
+        }
+      }
+      if (referenced.size === 0) continue;
+
+      if (!Array.isArray(target.sounds)) target.sounds = [];
+      const existing = new Set(target.sounds.filter(Boolean).map((s) => s.name));
+
+      for (const soundName of referenced) {
+        if (existing.has(soundName)) continue;
+        let wavBytes;
+        let rate = 22050;
+        let sampleCount = 0;
+        if (ss && typeof ss.getSoundSynthProfile === 'function' && typeof ss.generateProceduralWav === 'function') {
+          const profile = ss.getSoundSynthProfile(soundName);
+          wavBytes = ss.generateProceduralWav(profile);
+          const meta = parseWavMetadata(wavBytes);
+          rate = meta.rate;
+          sampleCount = meta.sampleCount;
+        } else {
+          const fallback = createBeepWavBytes(523.25, 0.25);
+          wavBytes = fallback.bytes;
+          rate = fallback.rate;
+          sampleCount = fallback.sampleCount;
+        }
+        const assetId = md5(wavBytes);
+        const md5ext = `${assetId}.wav`;
+        if (assetsMap && !assetsMap.has(md5ext)) {
+          assetsMap.set(md5ext, wavBytes);
+        }
+        target.sounds.push({
+          name: soundName,
+          assetId,
+          dataFormat: 'wav',
+          format: '',
+          rate,
+          sampleCount,
+          md5ext
+        });
+        existing.add(soundName);
+        added++;
+      }
+    }
+    return added;
+  }
+
   async function saveSb3(projectJson, assetsMap, outputType = 'blob') {
     if (typeof JSZip === 'undefined') {
       throw new Error(tr('sb3_no_jszip'));
     }
+    ensureReferencedSoundAssets(projectJson, assetsMap);
     const zip = new JSZip();
     zip.file('project.json', JSON.stringify(projectJson));
 
@@ -1075,6 +1147,7 @@
     deleteSoundAsset,
     reorderSoundAsset,
     renameSoundAsset,
+    ensureReferencedSoundAssets,
     loadSb3,
     saveSb3,
     getTargetAssets

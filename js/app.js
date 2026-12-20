@@ -2684,7 +2684,7 @@ def car_drive():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.13.1';
+  const DECOMPILER_VERSION = '1.14.0';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;
@@ -3160,9 +3160,12 @@ def car_drive():
       closeAutocomplete();
       return;
     }
+    const activeTarget = state.projectJson && state.projectJson.targets ? state.projectJson.targets[state.activeTargetIdx] : null;
+    const projectSounds = activeTarget && Array.isArray(activeTarget.sounds) ? activeTarget.sounds.map((s) => s.name) : [];
     const catalog = acApi.buildCatalog({
       paletteItems: getAcPaletteItems(),
-      source: editor.value
+      source: editor.value,
+      projectSounds
     });
     const items = acApi.filterSuggestions(catalog, ctx, 12);
     if (items.length === 0) {

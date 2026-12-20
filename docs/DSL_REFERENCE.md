@@ -265,8 +265,8 @@ def intro():
 
 | Python DSL | Scratch 3.0 Opcode | Inputs / Fields | Notes |
 | --- | --- | --- | --- |
-| `play_sound(name)` | `sound_play` | `SOUND_MENU` (`sound_sounds_menu` or expr) | Default assets include `"pop"` and `"laser"`. Plays without waiting. |
-| `play_sound_until_done(name)` | `sound_playuntildone` | `SOUND_MENU` (`sound_sounds_menu` or expr) | Plays sound and awaits actual playback `onended` completion. |
+| `play_sound(name)` | `sound_play` | `SOUND_MENU` (`sound_sounds_menu` or expr) | Supports all **353 official Scratch 3.0 sound names** (via `js/scratchSounds.js`, with autocomplete inside quotes, thematic Web Audio synth in `StagePreview`, and automatic deterministic PCM `.wav` packaging on `.sb3` export) plus default `"pop"`/`"laser"` and custom uploaded sounds. Plays without waiting. |
+| `play_sound_until_done(name)` | `sound_playuntildone` | `SOUND_MENU` (`sound_sounds_menu` or expr) | Plays any official Scratch 3.0 or custom sound and awaits actual playback `onended` completion. |
 | `stop_all_sounds()` | `sound_stopallsounds` | — | Stops all active Web Audio sound sources immediately. |
 | `set_sound_effect(eff, val)` | `sound_seteffectto` | Field `EFFECT` (`"PITCH"` \| `"PAN"`), input `VALUE` | Sets sound effect (`pitch` clamped `-360..360`, `pan` clamped `-100..100` in `StagePreview`). |
 | `change_sound_effect(eff, delta)` | `sound_changeeffectby` | Field `EFFECT` (`"PITCH"` \| `"PAN"`), input `VALUE` | Adjusts `pitch` or `pan` effect by `delta`. |

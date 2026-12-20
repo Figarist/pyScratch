@@ -64,6 +64,20 @@
     return null;
   }
 
+  function getScratchSounds() {
+    if (global.ScratchSounds && Array.isArray(global.ScratchSounds.SCRATCH_SOUNDS)) {
+      return global.ScratchSounds.SCRATCH_SOUNDS;
+    }
+    if (Array.isArray(global.SCRATCH_SOUNDS)) return global.SCRATCH_SOUNDS;
+    if (typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+      try {
+        const mod = require('./scratchSounds.js');
+        return mod && Array.isArray(mod.SCRATCH_SOUNDS) ? mod.SCRATCH_SOUNDS : [];
+      } catch (_) { return []; }
+    }
+    return [];
+  }
+
   function stripCommentAndStrings(line) {
     let out = '';
     let quote = null;
@@ -300,6 +314,35 @@
       }
     }
 
+    // 5. Project sounds + official Scratch 3.0 sounds (used only inside play_sound / play_sound_until_done string literals)
+    if (Array.isArray(options.projectSounds)) {
+      for (const sName of options.projectSounds) {
+        if (typeof sName !== 'string' || !sName) continue;
+        addItem({
+          key: `sound:${sName}`,
+          label: sName,
+          searchName: sName,
+          insertText: sName,
+          kind: 'sound',
+          doc: '',
+          isUser: true
+        });
+      }
+    }
+    const officialSounds = getScratchSounds();
+    for (let i = 0; i < officialSounds.length; i++) {
+      const s = officialSounds[i];
+      if (!s || !s.name) continue;
+      addItem({
+        key: `sound:${s.name}`,
+        label: s.name,
+        searchName: s.name,
+        insertText: s.name,
+        kind: 'sound',
+        doc: s.tags && s.tags.length ? s.tags.join(', ') : (s.profile || '')
+      });
+    }
+
     return Array.from(byKey.values());
   }
 
@@ -315,17 +358,27 @@
 
     // Check if caret is inside a string literal or # comment on this line
     let quote = null;
+    let quoteStartIdx = -1;
     for (let i = 0; i < beforeOnLine.length; i++) {
       const ch = beforeOnLine[i];
       if (quote) {
         if (ch === '\\') { i++; continue; }
-        if (ch === quote) quote = null;
+        if (ch === quote) { quote = null; quoteStartIdx = -1; }
       } else {
-        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '"' || ch === "'") { quote = ch; quoteStartIdx = i; continue; }
         if (ch === '#') return null; // inside comment
       }
     }
-    if (quote) return null; // inside string
+    if (quote) {
+      // Allow official Scratch 3.0 sound name autocomplete inside play_sound("...") / play_sound_until_done("...")
+      const beforeQuote = beforeOnLine.slice(0, quoteStartIdx);
+      if (/\b(?:play_sound|play_sound_until_done)\s*\(\s*$/.test(beforeQuote)) {
+        const prefix = beforeOnLine.slice(quoteStartIdx + 1);
+        const start = lineStart + quoteStartIdx + 1;
+        return { prefix, start, end: pos, isDecorator: false, isSelf: false, isSoundString: true, quote };
+      }
+      return null; // inside any other string
+    }
 
     // Extract token ending at caret: supports @when_..., self.foo, and Unicode identifiers
     const tokenMatch = /(@[A-Za-z0-9_]*|self\.[A-Za-z0-9_\u0400-\u04FF]*|[A-Za-z_\u0400-\u04FF][A-Za-z0-9_\u0400-\u04FF]*)$/.exec(beforeOnLine);
@@ -358,6 +411,12 @@
     const scored = [];
 
     for (const item of catalog) {
+      if (ctx.isSoundString) {
+        if (item.kind !== 'sound') continue;
+      } else if (item.kind === 'sound') {
+        continue;
+      }
+
       const name = String(item.searchName || item.label || '');
       const nameLow = name.toLowerCase();
       const labelLow = String(item.label || '').toLowerCase();
@@ -376,8 +435,8 @@
       } else if (labelLow.startsWith(low)) {
         score = 90;
       } else {
-        // Underscore segment prefix match (e.g. "costume" -> "switch_costume")
-        const parts = nameLow.replace(/^@/, '').split('_');
+        // Underscore or space word-segment prefix match (e.g. "costume" -> "switch_costume", "horn" -> "Car Horn")
+        const parts = nameLow.replace(/^@/, '').split(/[_\s-]+/);
         if (parts.some((seg) => seg.startsWith(low))) {
           score = 70;
         } else if (nameLow.includes(low)) {
@@ -407,6 +466,10 @@
     const replaceStart = ctx ? ctx.start : 0;
     const replaceEnd = ctx ? ctx.end : 0;
     let caretOffset = text.length;
+
+    if (ctx && ctx.isSoundString) {
+      return { text, replaceStart, replaceEnd, caretPos: replaceStart + text.length };
+    }
 
     const openIdx = text.indexOf('(');
     const closeIdx = text.lastIndexOf(')');
