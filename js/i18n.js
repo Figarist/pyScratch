@@ -1612,6 +1612,85 @@
     return PALETTE_TIPS[key][idx] || PALETTE_TIPS[key][0] || '';
   }
 
+  const SOUND_TAG_LABELS = {
+    '8bit': ['8-біт', '8-bit', '8-бит', '8-bit', '8비트'],
+    alarm: ['сигнал', 'alarm', 'сигнал', 'alarm', '알람'],
+    ambience: ['атмосфера', 'ambience', 'атмосфера', 'tło', '분위기'],
+    animal: ['тварини', 'animal', 'животные', 'zwierzęta', '동물'],
+    animals: ['тварини', 'animals', 'животные', 'zwierzęta', '동물'],
+    background: ['фон', 'background', 'фон', 'tło', '배경'],
+    bird: ['птах', 'bird', 'птица', 'ptak', '새'],
+    birds: ['птахи', 'birds', 'птицы', 'ptaki', '새들'],
+    buffalo: ['бізон', 'buffalo', 'бизон', 'bizon', '버팔로'],
+    bugs: ['комахи', 'bugs', 'насекомые', 'owady', '벌레'],
+    cartoon: ['мультфільм', 'cartoon', 'мультфильм', 'kreskówka', '만화'],
+    cat: ['кіт', 'cat', 'кот', 'kot', '고양이'],
+    chill: ['спокійний', 'chill', 'спокойный', 'spokojny', '차분함'],
+    chipmunk: ['бурундук', 'chipmunk', 'бурундук', 'wiewiórka', '다람쥐'],
+    chords: ['акорди', 'chords', 'аккорды', 'akordy', '화음'],
+    cinematic: ['кіно', 'cinematic', 'кино', 'filmowy', '영화'],
+    classical: ['класика', 'classical', 'классика', 'klasyka', '클래식'],
+    cow: ['корова', 'cow', 'корова', 'krowa', '소'],
+    crickets: ['цвіркуни', 'crickets', 'сверчки', 'świerszcze', '귀뚜라미'],
+    dog: ['собака', 'dog', 'собака', 'pies', '개'],
+    dramatic: ['драма', 'dramatic', 'драма', 'dramatyczny', '극적'],
+    drink: ['напій', 'drink', 'напиток', 'napój', '음료'],
+    drums: ['барабани', 'drums', 'барабаны', 'perkusja', '드럼'],
+    effect: ['ефект', 'effect', 'эффект', 'efekt', '효과'],
+    effects: ['ефекти', 'effects', 'эффекты', 'efekty', '효과음'],
+    electronic: ['електроніка', 'electronic', 'электроника', 'elektronika', '전자음'],
+    fantasy: ['фентезі', 'fantasy', 'фэнтези', 'fantasy', '판타지'],
+    frog: ['жаба', 'frog', 'лягушка', 'żaba', '개구리'],
+    games: ['ігри', 'games', 'игры', 'gry', '게임'],
+    'guinea pig': ['морська свинка', 'guinea pig', 'морская свинка', 'świnka morska', '기니피그'],
+    hiphop: ['хіп-хоп', 'hip-hop', 'хип-хоп', 'hip-hop', '힙합'],
+    home: ['дім', 'home', 'дом', 'dom', '집'],
+    horn: ['гудок', 'horn', 'гудок', 'klakson', '경적'],
+    horse: ['кінь', 'horse', 'лошадь', 'koń', '말'],
+    human: ['людина', 'human', 'человек', 'człowiek', '사람'],
+    india: ['Індія', 'India', 'Индия', 'Indie', '인도'],
+    insects: ['комахи', 'insects', 'насекомые', 'owady', '곤충'],
+    instrument: ['інструмент', 'instrument', 'инструмент', 'instrument', '악기'],
+    instruments: ['інструменти', 'instruments', 'инструменты', 'instrumenty', '악기들'],
+    jazz: ['джаз', 'jazz', 'джаз', 'jazz', '재즈'],
+    latin: ['латина', 'latin', 'латина', 'latynoski', '라틴'],
+    loops: ['лупи', 'loops', 'лупы', 'pętle', '루프'],
+    monkey: ['мавпа', 'monkey', 'обезьяна', 'małpa', '원숭이'],
+    music: ['музика', 'music', 'музыка', 'muzyka', '음악'],
+    note: ['нота', 'note', 'нота', 'nuta', '음표'],
+    notes: ['ноти', 'notes', 'ноты', 'nuty', '음표들'],
+    percussion: ['перкусія', 'percussion', 'перкуссия', 'perkusja', '타악기'],
+    piano: ['піаніно', 'piano', 'пианино', 'pianino', '피아노'],
+    potion: ['зілля', 'potion', 'зелье', 'eliksir', '물약'],
+    rain: ['дощ', 'rain', 'дождь', 'deszcz', '비'],
+    sheep: ['вівця', 'sheep', 'овца', 'owca', '양'],
+    space: ['космос', 'space', 'космос', 'kosmos', '우주'],
+    splash: ['сплеск', 'splash', 'всплеск', 'plusk', '첨벙'],
+    sport: ['спорт', 'sport', 'спорт', 'sport', '스포츠'],
+    sports: ['спорт', 'sports', 'спорт', 'sport', '스포츠'],
+    squirrel: ['білка', 'squirrel', 'белка', 'wiewiórka', '다람쥐'],
+    surprise: ['сюрприз', 'surprise', 'сюрприз', 'niespodzianka', '깜짝'],
+    toad: ['ропуха', 'toad', 'жаба', 'ropucha', '두꺼비'],
+    transportation: ['транспорт', 'transportation', 'транспорт', 'transport', '교통'],
+    underwater: ['під водою', 'underwater', 'под водой', 'pod wodą', '수중'],
+    vehicle: ['транспорт', 'vehicle', 'транспорт', 'pojazd', '탈것'],
+    vocals: ['вокал', 'vocals', 'вокал', 'wokal', '보컬'],
+    voice: ['голос', 'voice', 'голос', 'głos', '목소리'],
+    wacky: ['кумедний', 'wacky', 'смешной', 'zwariowany', '엉뚱함'],
+    water: ['вода', 'water', 'вода', 'woda', '물'],
+    weather: ['погода', 'weather', 'погода', 'pogoda', '날씨']
+  };
+
+  function getSoundTagLabel(tag, lang) {
+    const key = String(tag || '').trim().toLowerCase();
+    if (!key || !Object.prototype.hasOwnProperty.call(SOUND_TAG_LABELS, key)) {
+      return String(tag || '');
+    }
+    const l = lang || currentLang;
+    const idx = l === 'en' ? 1 : l === 'ru' ? 2 : l === 'pl' ? 3 : l === 'ko' ? 4 : 0;
+    return SOUND_TAG_LABELS[key][idx] || SOUND_TAG_LABELS[key][0] || key;
+  }
+
   function applyPaletteTooltips() {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
     document.querySelectorAll('.palette-chip[data-insert]').forEach((btn) => {
@@ -1801,6 +1880,7 @@
     SUPPORTED_LANGS,
     DICT,
     PALETTE_TIPS,
+    SOUND_TAG_LABELS,
     t,
     getLang,
     setLang,
@@ -1809,6 +1889,7 @@
     navigateToLang,
     applyDomTranslations,
     getPaletteTip,
+    getSoundTagLabel,
     applyPaletteTooltips
   };
 

@@ -99,6 +99,36 @@ for (const fromLang of LOCALES) {
 }
 console.log(`OK js/i18n.js PALETTE_TIPS: ${tipKeys.length} entries x 5 locales`);
 
+// Check SOUND_TAG_LABELS (5 entries per tag + 100% coverage of js/scratchSounds.js tags & profiles)
+const soundTagLabels = i18n.SOUND_TAG_LABELS || {};
+const soundTagKeys = Object.keys(soundTagLabels);
+for (const k of soundTagKeys) {
+  const arr = soundTagLabels[k];
+  if (!Array.isArray(arr) || arr.length !== 5 || arr.some((s) => typeof s !== 'string' || !s.trim())) {
+    fail(`js/i18n.js SOUND_TAG_LABELS["${k}"] must have 5 non-empty strings [uk, en, ru, pl, ko]`);
+  } else {
+    for (let idx = 1; idx < 5; idx++) {
+      if (UK_CYRILLIC_RE.test(arr[idx])) {
+        fail(`js/i18n.js SOUND_TAG_LABELS["${k}"][${idx}] contains Ukrainian Cyrillic leak`);
+      }
+    }
+  }
+}
+const scratchSounds = require(path.join(root, 'js/scratchSounds.js'));
+const requiredSoundTags = new Set(scratchSounds.SYNTH_PROFILES || []);
+for (const s of (scratchSounds.SCRATCH_SOUNDS || [])) {
+  if (Array.isArray(s.tags)) {
+    for (const t of s.tags) requiredSoundTags.add(String(t).trim().toLowerCase());
+  }
+  if (s.profile) requiredSoundTags.add(String(s.profile).trim().toLowerCase());
+}
+for (const reqTag of requiredSoundTags) {
+  if (!Object.prototype.hasOwnProperty.call(soundTagLabels, reqTag)) {
+    fail(`js/i18n.js SOUND_TAG_LABELS missing sound tag/profile "${reqTag}"`);
+  }
+}
+console.log(`OK js/i18n.js SOUND_TAG_LABELS: ${soundTagKeys.length} entries x 5 locales (100% scratchSounds coverage)`);
+
 // 2. Check js/messages.js
 const messages = require(path.join(root, 'js/messages.js'));
 checkKeyParity('js/messages.js MESSAGES', messages.MESSAGES);

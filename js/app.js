@@ -2684,7 +2684,7 @@ def car_drive():
   }
 
   const AUTOSAVE_KEY = 'pyscratch_autosave_v1';
-  const DECOMPILER_VERSION = '1.14.0';
+  const DECOMPILER_VERSION = '1.14.1';
   const AUTOSAVE_DEBOUNCE_MS = 500;
   let autosaveTimer = null;
   let autosaveQuotaWarned = false;

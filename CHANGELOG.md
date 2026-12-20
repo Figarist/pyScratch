@@ -5,6 +5,14 @@ All notable changes to **pyScratch** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 Every update to the repository must bump the version in `package.json` and `js/sb3Bridge.js` (`meta.agent`) and record an entry here so builds are easy to track across lessons and releases.
 
+## [1.14.1] - 2026-12-20
+
+### Added
+- **Localized Sound Category Tags in Autocomplete (`js/i18n.js`, `js/autocomplete.js`, `scripts/check-i18n.mjs`, `test/test_roundtrip.js`, 5 HTML files)**:
+  - Added `SOUND_TAG_LABELS` (66 entries × 5 locales: `uk`, `en`, `ru`, `pl`, `ko`) and `getSoundTagLabel(tag, lang)` in `js/i18n.js`, covering 100% of tags and fallback synth profiles in `js/scratchSounds.js`.
+  - Localized sound tag descriptions in `js/autocomplete.js` with duplicate-label suppression.
+  - Extended `scripts/check-i18n.mjs` and Suite 25 in `test/test_roundtrip.js` to enforce 100% 5-locale coverage of all Scratch 3.0 sound tags/profiles, and bumped 4-way cache-busting version to `v1.14.1`.
+
 ## [1.14.0] - 2026-12-20
 
 ### Added

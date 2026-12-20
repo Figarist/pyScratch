@@ -330,16 +330,32 @@
       }
     }
     const officialSounds = getScratchSounds();
+    const translateTag = (tag) => (i18n && i18n.getSoundTagLabel ? i18n.getSoundTagLabel(tag, lang) : String(tag || ''));
     for (let i = 0; i < officialSounds.length; i++) {
       const s = officialSounds[i];
       if (!s || !s.name) continue;
+      let doc = '';
+      if (s.tags && s.tags.length) {
+        const seen = new Set();
+        const labels = [];
+        for (let tIdx = 0; tIdx < s.tags.length; tIdx++) {
+          const lbl = translateTag(s.tags[tIdx]);
+          if (lbl && !seen.has(lbl)) {
+            seen.add(lbl);
+            labels.push(lbl);
+          }
+        }
+        doc = labels.join(', ');
+      } else if (s.profile) {
+        doc = translateTag(s.profile);
+      }
       addItem({
         key: `sound:${s.name}`,
         label: s.name,
         searchName: s.name,
         insertText: s.name,
         kind: 'sound',
-        doc: s.tags && s.tags.length ? s.tags.join(', ') : (s.profile || '')
+        doc
       });
     }
 

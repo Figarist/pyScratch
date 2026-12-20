@@ -3557,7 +3557,8 @@ def h_gdx():
 
     // 24.4 createBlankProject() & 5-HTML #btn-new-project* contract
     const blank = Sb3Bridge.createBlankProject();
-    assert.strictEqual(blank.projectJson.meta.agent, 'pyScratch-1.14.0');
+    const pkgVer24 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+    assert.strictEqual(blank.projectJson.meta.agent, `pyScratch-${pkgVer24}`);
     assert.strictEqual(blank.projectJson.targets[0].costumes[0].name, 'backdrop1');
     assert.strictEqual(blank.projectJson.targets[1].name, 'Sprite1');
     assert.strictEqual(blank.projectJson.targets[1].costumes.length, 2);
@@ -3700,11 +3701,17 @@ def main():
     sim25.reset();
 
     // 25.5 Autocomplete suggests all 353 official Scratch 3.0 sounds inside play_sound / play_sound_until_done
-    const acCat25 = Autocomplete.buildCatalog({ source: wedoSoundSrc, projectSounds: ['pop', 'MyCustomSound'] });
+    const acCat25 = Autocomplete.buildCatalog({ source: wedoSoundSrc, projectSounds: ['pop', 'MyCustomSound'], lang: 'uk' });
     const ctxCar = Autocomplete.getCompletionContext('    play_sound("Car', 19, false);
     assert(ctxCar && ctxCar.isSoundString === true && ctxCar.prefix === 'Car', 'Must detect sound string context for play_sound');
     const carHits = Autocomplete.filterSuggestions(acCat25, ctxCar, 12);
-    assert(carHits.some((it) => it.label === 'Car Horn'), 'Car prefix must suggest Car Horn');
+    const carHornUk = carHits.find((it) => it.label === 'Car Horn');
+    assert(carHornUk, 'Car prefix must suggest Car Horn');
+    assert.strictEqual(carHornUk.doc, 'ефекти, транспорт', 'uk sound tags must be localized');
+
+    const acCat25En = Autocomplete.buildCatalog({ source: wedoSoundSrc, projectSounds: ['pop'], lang: 'en' });
+    const carHornEn = Autocomplete.filterSuggestions(acCat25En, ctxCar, 12).find((it) => it.label === 'Car Horn');
+    assert(carHornEn && carHornEn.doc === 'effects, transportation', 'en sound tags must stay English');
 
     const ctxUntil = Autocomplete.getCompletionContext('    play_sound_until_done("Beep', 31, false);
     assert(ctxUntil && ctxUntil.isSoundString === true && ctxUntil.prefix === 'Beep', 'Must detect sound string context for play_sound_until_done');
